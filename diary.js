@@ -87,7 +87,7 @@ $('login').onsubmit = async event => {
   finally { $('login').inert = false; }
 };
 function switchCampaign() {
-  entries=[]; selected=''; category=0; $('post').reset(); draw();
+  entries=[]; selected=''; category=0; overview=true; $('post').reset();
   $('feed').replaceChildren();
   const member = memberships[$('campaign').selectedIndex];
   $('title').textContent=member.campaign;
@@ -100,6 +100,7 @@ function switchCampaign() {
   gm=member.role==='gm';
   add.hidden=$('post').hidden = member.role === 'observer';
   $('privateLabel').hidden = member.role !== 'gm';
+  draw();
   startSync();
   refresh();
 }
@@ -108,16 +109,21 @@ async function refresh() {
   if (!campaign) return;
   const current = ++generation;
   try {
-    const rows = await request('/rest/v1/diary_entries?campaign=eq.'+encodeURIComponent(campaign)+'&order=created_at.desc&limit=100');
-    if (generation !== current) return;
+    const rows=[];
+    for(;;){
+      const page=await request('/rest/v1/diary_entries?campaign=eq.'+encodeURIComponent(campaign)+'&order=created_at.desc,id.desc&limit=100&offset='+rows.length);
+      if(generation!==current)return;
+      rows.push(...page);
+      if(page.length<100)break;
+    }
     if(JSON.stringify(entries)!==JSON.stringify(rows)){
-      const opened=new Set(Array.from($('feed').querySelectorAll('details[open]'),d=>d.parentElement.dataset.id));
+      const opened=new Set(Array.from($('feed').querySelectorAll('details[open]'),d=>d.dataset.key||d.parentElement.dataset.id));
       entries=rows;
       draw();
-      for(const d of $('feed').querySelectorAll('details')) if(opened.has(d.parentElement.dataset.id))d.open=true;
+      for(const d of $('feed').querySelectorAll('details')) if(opened.has(d.dataset.key||d.parentElement.dataset.id))d.open=true;
     }
     syncStatus.textContent=live?'● Live':'Auto-refresh';
-    $('message').textContent='Latest '+rows.length+' entries · '+new Date().toLocaleTimeString();
+    $('message').textContent=rows.length+' campaign entries · '+new Date().toLocaleTimeString();
   } catch(error) { if (generation === current) { syncStatus.textContent='Offline · retrying'; report(error); } }
 }
 $('post').onsubmit = async event => {
@@ -188,7 +194,7 @@ $('logout').onclick = async () => {
   finally { location.reload(); }
 };
 const sections=['Chapter journal','System name','Enemy faction','World notes','NPC notes','Characters','Ships Inventory'];
-let entries=[],selected='',category=0;
+let overview=true,entries=[],selected='',category=0;
 let user,gm=false,demo=false,editing,playerName='';
 const prompts=[['Title','Session date'],['System','Observations'],['Faction','Encounter'],['Planet','Location'],['NPC name','Affiliation','Relationship'],['Character','Equipment'],['Item','Quantity','Storage location']];
 const add=element('button','＋ New entry');
@@ -204,6 +210,7 @@ function compose(row){
   $('editorTitle').textContent=sections[category];
   $('save').textContent=row?'Save changes':'Post entry';
   $('chapter').value=row?.chapter||selected;
+  $('chapter').placeholder='Enter a new chapter title';
   $('chapter').readOnly=$('player').readOnly=!!row;
   try{playerName=localStorage.getItem('player-'+user)||playerName}catch{}
   $('player').value=row?(row.display_name||'Original author'):playerName;
@@ -211,8 +218,10 @@ function compose(row){
   $('private').disabled=!!row;
   $('body').value=row?.body||'';
   $('extras').replaceChildren(...prompts[category].map((name,i)=>{
-    const label=element('label',name+' (optional)');
+    const required=i===0 && [1,3,5,6].includes(category) && !row;
+    const label=element('label',(name==='Quantity'?'Quantity on hand':name)+(required?'':' (optional)'));
     const input=document.createElement('input');
+    input.required=required;
     input.maxLength=160;
     if(name==='Session date') input.type='date';
     input.value=row?.fields?.[i]||'';
@@ -231,15 +240,76 @@ function element(tag,text){
   node.textContent=text;
   return node;
 }
+const archiveNames={1:'Starmap',3:'World notes',5:'Characters',6:'Ships Inventory'};
+const sideTitle=document.querySelector('aside small');
+function visit(chapter,section=0,id){
+  overview=false;selected=chapter;category=section;draw();
+  const target=Array.from($('feed').children).find(card=>id && card.dataset.id===id);
+  (target||$('heading')).scrollIntoView({block:'nearest'});
+}
+function showArchive(){
+  const lists=compileArchive(entries,kind);
+  sideTitle.textContent='CAMPAIGN RECORDS';
+  $('heading').textContent='Campaign overview';
+  $('labels').replaceChildren();
+  $('feed').replaceChildren();
+  for(const [section,list] of lists){
+    const title=archiveNames[section];
+    const panel=element('article','');
+    panel.className='collection';
+    panel.dataset.id='list'+section;
+    const jump=element('button',title);
+    jump.append(element('small',list.size));
+    jump.onclick=()=>panel.scrollIntoView({block:'start'});
+    $('labels').append(jump);
+    panel.append(element('h3',title+' · '+list.size));
+    if(!list.size)panel.append(element('p','Add a '+sections[section]+' entry in a chapter to start this list.'));
+    for(const item of [...list.values()].sort((a,b)=>a.name.localeCompare(b.name))){
+      const group=element('details','');
+      const latest=item.history[0];
+      group.dataset.key=section+':'+JSON.stringify([item.name,item.location]);
+      const summary=element('summary',[item.name,item.location,item.quantity&&'On hand: '+item.quantity].filter(Boolean).join(' · '));
+      summary.append(element('small','  /  '+item.history.length+' '+(item.history.length===1?'entry':'entries')));
+      group.append(summary);
+      for(const row of item.history){
+        const note=element('div','');
+        note.className='sourceNote';
+        const link=element('button',row.chapter);
+        link.onclick=()=>visit(row.chapter,section,row.id);
+        note.append(link,element('small',' '+(row.display_name||'Campaign archive')+' · '+new Date(row.created_at).toLocaleString()+(row.gm_only?' · GM only':'')));
+        prompts[section].slice(1).forEach((label,i)=>{
+          if(row.fields?.[i+1])note.append(element('div',label+' · '+row.fields[i+1]));
+        });
+        note.append(element('p',row.body));
+        group.append(note);
+      }
+      panel.append(group);
+    }
+    $('feed').append(panel);
+  }
+}
 function draw(){
   const chapters=[...new Set(entries.map(r=>r.chapter))];
   if(!chapters.includes(selected)) selected=chapters[0]||'';
-  $('chapters').replaceChildren(...chapters.map(name=>{
+  const parent=element('button','Campaign');
+  parent.setAttribute('aria-pressed',overview);
+  parent.onclick=()=>{overview=true;draw()};
+  $('chapters').replaceChildren(parent,...chapters.sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})).map(name=>{
     const button=element('button',name);
-    button.setAttribute('aria-pressed',name===selected);
-    button.onclick=()=>{selected=name;draw()};
+    button.setAttribute('aria-pressed',!overview&&name===selected);
+    button.onclick=()=>visit(name);
     return button;
   }));
+  add.hidden=$('post').hidden;
+  add.textContent=overview?'＋ New chapter':'＋ New entry';
+  add.onclick=()=>{
+    if(!overview)return compose();
+    overview=false;category=0;draw();compose();
+    $('chapter').value='';
+    $('chapter').focus();
+  };
+  if(overview)return showArchive();
+  sideTitle.textContent='CHAPTER RECORDS';
   const rows=entries.filter(r=>r.chapter===selected);
   $('labels').replaceChildren(...sections.map((name,i)=>{
     const button=element('button',name);
@@ -289,6 +359,8 @@ $('preview').onclick=()=>{
   add.hidden=$('post').hidden=false;
   $('role').textContent='COMMAND DECK';
   entries=['The crew intercepted a faint signal beyond the relay.','A second transmission arrived just before departure.','Aster Reach','Relay sentinels','An abandoned beacon orbits the outer moon.','Dockmaster Vale','Pathfinder','Two spare power cells'].map((body,i)=>({chapter:i===1?'02 · Departure':'01 · New beginnings',body,section:i<2?0:i-1,author:user,display_name:'Scout',created_at:Date.now()-60000*i}));
+  entries[7].fields=['Power cells','2','Cargo bay'];
+  entries.unshift({...entries[7],chapter:'02 · Departure',fields:['Power cells','1','Cargo bay'],body:'Used one cell to repair the relay.',created_at:Date.now()});
   draw();
 };
 if (location.hash === '#preview') document.getElementById('preview').click();
