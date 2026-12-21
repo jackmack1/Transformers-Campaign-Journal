@@ -7,7 +7,11 @@
 <div class="bar"><h2 id="consoleTitle">Master console</h2><button id="closeConsole">Close</button></div>
 <form id="createCampaign">
 <label>New campaign name<input id="newCampaign" required maxlength="100" placeholder="Campaign title"></label>
+<label>Campaign graphic (optional)<input type="file" id="graphic" accept="image/jpeg,image/png,image/webp"></label>
+<div id="graphicPreview" class="hero" style="padding:24px 16px;aspect-ratio:4/1;display:flex;align-items:center;overflow-wrap:anywhere"><strong id="graphicTitle">Campaign title</strong></div>
+<output id="graphicHint">Choose a wide JPG, PNG or WebP up to 20 MB. The header crops to fit each screen.</output>
 <button>Create campaign</button>
+<button type="button" id="resetGraphic" hidden>Use default starmap</button>
 </form>
 <form id="promote">
 <label>Manage game masters<select id="targetCampaign" required></select></label>
@@ -19,7 +23,7 @@
 </form>
 <output id="consoleStatus"></output>
 </dialog>
-<div class="hero"><small id="role">CAMPAIGN ARCHIVE</small><h1 id="title">Legacy of the Primes</h1></div>
+<div class="hero" id="campaignHero"><small id="role">CAMPAIGN ARCHIVE</small><h1 id="title">Legacy of the Primes</h1></div>
 <output id="message">Sign in with your campaign account.</output>
 <form id="login"><label>Email<input required type="email" autocomplete="username" id="email"></label>
 <label>Password<input required type="password" autocomplete="current-password" id="password"></label>
@@ -47,4 +51,4 @@
 <label id="privateLabel"><input type="checkbox" id="private"> GM only</label>
 <output id="problem"></output><button id="save">Post entry</button> <button type="button" id="cancel">Cancel</button></form></dialog>
 </main></div></section>
-<script src="supabase.js"></script><script src="archive.js?v=lost1"></script><script src="diary.js?v=master1"></script></html>
+<script src="supabase.js"></script><script src="archive.js?v=lost1"></script><script src="diary.js?v=banner1"></script></html>

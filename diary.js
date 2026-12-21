@@ -67,6 +67,8 @@ $('login').onsubmit = async event => {
     client.auth.onAuthStateChange((event,next)=>{
       if(next) token=next.access_token;
       if(event==='SIGNED_OUT'){
+        bannerVersion++;
+        paintBanner('campaignHero',null);
         $('master').hidden=true;
         $('consolePanel').close();
         stopSync();
@@ -128,13 +130,75 @@ $('master').onclick=()=>{
 $('closeConsole').onclick=()=>panel.close();
 targetCampaign.onchange=()=>{ $('gmEmail').value='';loadRoster(); };
 $('gmEmail').oninput=$('back').onclick=clearReview;
+let graphic=null, selectionVersion=0, bannerVersion=0;
+const graphicHint=$('graphicHint').textContent;
+const createButton=$('createCampaign').querySelector('button:not([type=button])');
+function paintBanner(id,data){
+  $(id).style.backgroundImage=data ? 'linear-gradient(90deg,#031023f5,#07162aac 34%,transparent 74%),url("'+data+'")' : '';
+}
+async function loadBanner(campaign){
+  const version=++bannerVersion;
+  paintBanner('campaignHero',null);
+  try{
+    const [row]=await request('/rest/v1/diary_banners?select=graphic&campaign=eq.'+encodeURIComponent(campaign));
+    if(version===bannerVersion && row)paintBanner('campaignHero',row.graphic);
+  }catch(error){if(version===bannerVersion)report(error)}
+}
+$('newCampaign').oninput=()=>{$('graphicTitle').textContent=$('newCampaign').value.trim()||'Campaign title'};
+function resetGraphic(){
+  selectionVersion++;
+  graphic=null;
+  $('graphic').value='';
+  $('resetGraphic').hidden=true;
+  $('graphicHint').textContent=graphicHint;
+  createButton.disabled=false;
+  paintBanner('graphicPreview',null);
+}
+$('resetGraphic').onclick=resetGraphic;
+$('graphic').onchange=async()=>{
+  const file=$('graphic').files[0];
+  if(!file)return resetGraphic();
+  const version=++selectionVersion;
+  graphic=null;
+  paintBanner('graphicPreview',null);
+  createButton.disabled=true;
+  $('resetGraphic').hidden=false;
+  $('graphicHint').textContent='Preparing preview…';
+  const src=URL.createObjectURL(file);
+  try{
+    if(file.size>20*1024*1024 || !['image/png','image/jpeg','image/webp'].includes(file.type))throw Error();
+    const image=new Image();
+    image.src=src;
+    await image.decode();
+    if(version!==selectionVersion)return;
+    const scale=Math.min(1,1920/image.naturalWidth,1440/image.naturalHeight);
+    const canvas=document.createElement('canvas');
+    canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));
+    canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));
+    const context=canvas.getContext('2d');
+    context.fillStyle='#071322';
+    context.fillRect(0,0,canvas.width,canvas.height);
+    context.drawImage(image,0,0,canvas.width,canvas.height);
+    for(const quality of [.9,.78,.62,.45]){
+      const data=canvas.toDataURL('image/jpeg',quality);
+      if(data.length<=1500000 && data.startsWith('data:image/jpeg;base64,/9j/')){graphic=data;break}
+    }
+    if(!graphic)throw Error();
+    paintBanner('graphicPreview',graphic);
+    $('graphicHint').textContent='Preview ready. The header crops to fit each screen.';
+    createButton.disabled=false;
+  }catch{
+    if(version===selectionVersion)$('graphicHint').textContent='Could not prepare this image. Choose a smaller JPG, PNG or WebP, or use the default starmap.';
+  }finally{URL.revokeObjectURL(src)}
+};
 $('createCampaign').onsubmit=async event=>{
   event.preventDefault();
+  if(createButton.disabled)return;
   const name=$('newCampaign').value.trim();
   if(!name)return;
   panel.inert=true;
   try{
-    const emails=await consoleCall('create',name);
+    const emails=graphic ? await request('/rest/v1/rpc/create_diary_with_banner',{campaign_name:name,banner:graphic}) : await consoleCall('create',name);
     memberships.push({campaign:name,role:'gm'});
     $('campaign').add(new Option(name+' · gm',name));
     $('campaign').value=name;
@@ -143,6 +207,8 @@ $('createCampaign').onsubmit=async event=>{
     setTargets(name);
     roster(emails);
     $('newCampaign').value=$('gmEmail').value='';
+    $('newCampaign').oninput();
+    resetGraphic();
     $('consoleStatus').textContent='Created '+name+'. Close the console and select New chapter to begin.';
   }catch(error){$('consoleStatus').textContent=error.message}
   finally{panel.inert=false}
@@ -172,6 +238,7 @@ function switchCampaign() {
   $('feed').replaceChildren();
   const member = memberships[$('campaign').selectedIndex];
   $('title').textContent=member.campaign;
+  loadBanner(member.campaign);
   $('role').textContent=member.role==='gm'?'GAME MASTER':member.role.toUpperCase();
   $('invites').hidden = member.role !== 'gm';
   $('invite').reset();
