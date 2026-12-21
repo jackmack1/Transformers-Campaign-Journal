@@ -3,6 +3,45 @@ const url = 'https://oyetsxrhugywjcfqjbit.supabase.co';
 const apikey = 'sb_publishable_oeTAIwPxUwkZQ-Ygyay5Ig_h_441x_H';
 const $ = id => document.getElementById(id);
 let token, memberships, generation = 0;
+let client, channel, timer, pending, live=false;
+const syncStatus=document.createElement('small');
+$('refresh').before(syncStatus);
+function stopSync(){
+  clearInterval(timer);
+  clearTimeout(pending);
+  generation++;
+  live=false;
+  const old=channel;
+  channel=null;
+  if(old) client.removeChannel(old);
+}
+function startSync(){
+  stopSync();
+  const campaign=$('campaign').value;
+  syncStatus.textContent='Connecting…';
+  const current=channel=client.channel('diary-'+generation);
+  function changed(){
+    if(channel!==current || pending) return;
+    pending=setTimeout(()=>{pending=null;refresh()},180);
+  }
+  pending=null;
+  for(const event of ['INSERT','UPDATE']){
+    current.on('postgres_changes',{event,schema:'public',table:'diary_entries',filter:'campaign=eq.'+campaign},changed);
+  }
+  current.subscribe(status=>{
+    if(channel!==current)return;
+    live=status==='SUBSCRIBED';
+    syncStatus.textContent=live?'● Live':'Reconnecting · auto-refresh';
+    if(live) changed();
+  });
+  let ticks=0;
+  timer=setInterval(()=>{
+    if(!document.hidden && (!live || ++ticks>=6)){ticks=0;refresh()}
+  },10000);
+}
+function catchUp(){if(channel && !document.hidden)refresh()}
+document.addEventListener('visibilitychange',catchUp);
+window.addEventListener('online',catchUp);
 async function request(path, data, method = data ? 'POST':'GET') {
   const headers = {apikey, 'Content-Type':'application/json'};
   if(method==='PATCH') headers.Prefer='return=representation';
@@ -23,7 +62,19 @@ $('login').onsubmit = async event => {
       {email:$('email').value.trim(),password:$('password').value});
     $('password').value = '';
     if (!session.access_token) return report(Error('Check your email to confirm your account, then sign in.'));
-    token = session.access_token;
+    client=window.supabase.createClient(url,apikey,{auth:{persistSession:false,detectSessionInUrl:false,autoRefreshToken:true}});
+    client.auth.onAuthStateChange((event,next)=>{
+      if(next) token=next.access_token;
+      if(event==='SIGNED_OUT'){
+        stopSync();
+        token=null;
+        $('feed').replaceChildren();
+        $('message').textContent='Session ended. Sign out and sign in again.';
+      }
+    });
+    const login=await client.auth.setSession(session);
+    if(login.error)throw login.error;
+    token=login.data.session.access_token;
     user=session.user.id;
     $('login').hidden = true;
     $('room').hidden = false; $('logout').hidden=false;
@@ -49,6 +100,7 @@ function switchCampaign() {
   gm=member.role==='gm';
   add.hidden=$('post').hidden = member.role === 'observer';
   $('privateLabel').hidden = member.role !== 'gm';
+  startSync();
   refresh();
 }
 async function refresh() {
@@ -58,10 +110,15 @@ async function refresh() {
   try {
     const rows = await request('/rest/v1/diary_entries?campaign=eq.'+encodeURIComponent(campaign)+'&order=created_at.desc&limit=100');
     if (generation !== current) return;
-    entries=rows;
-    draw();
+    if(JSON.stringify(entries)!==JSON.stringify(rows)){
+      const opened=new Set(Array.from($('feed').querySelectorAll('details[open]'),d=>d.parentElement.dataset.id));
+      entries=rows;
+      draw();
+      for(const d of $('feed').querySelectorAll('details')) if(opened.has(d.parentElement.dataset.id))d.open=true;
+    }
+    syncStatus.textContent=live?'● Live':'Auto-refresh';
     $('message').textContent='Latest '+rows.length+' entries · '+new Date().toLocaleTimeString();
-  } catch(error) { if (generation === current) { entries=[]; draw(); report(error); } }
+  } catch(error) { if (generation === current) { syncStatus.textContent='Offline · retrying'; report(error); } }
 }
 $('post').onsubmit = async event => {
   event.preventDefault();
@@ -126,7 +183,8 @@ $('copy').onclick=async()=>{
 $('refresh').onclick = refresh;
 $('logout').onclick = async () => {
   $('room').hidden = true;
-  try { await request('/auth/v1/logout?scope=local',{}); }
+  stopSync();
+  try { await client.auth.signOut({scope:'local'}); }
   finally { location.reload(); }
 };
 const sections=['Chapter journal','System name','Enemy faction','World notes','NPC notes','Characters','Ships Inventory'];
@@ -176,7 +234,6 @@ function element(tag,text){
 function draw(){
   const chapters=[...new Set(entries.map(r=>r.chapter))];
   if(!chapters.includes(selected)) selected=chapters[0]||'';
-  $('chapter').value=selected;
   $('chapters').replaceChildren(...chapters.map(name=>{
     const button=element('button',name);
     button.setAttribute('aria-pressed',name===selected);
@@ -195,6 +252,7 @@ function draw(){
   $('heading').textContent=sections[category];
   const cards=rows.filter(r=>kind(r)===category).map(row=>{
     const card=document.createElement('article');
+    card.dataset.id=row.id;
     const body=row.body.replace(/^\[[^\n\]]+\] /,m=>m==='['+sections[category]+'] '? '':m);
     const stamp=t=>new Date(t).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'});
     const author=row.display_name||(row.body.includes('INITIAL NAVIGATION SURVEY')?'GM archive':'Member '+row.author.slice(0,8));
