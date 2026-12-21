@@ -268,18 +268,46 @@ function showArchive(){
     panel.className='collection';
     panel.dataset.id='list'+section;
     const jump=element('button',title);
-    jump.append(element('small',list.size));
+    const lostItems=[...list.values()].filter(item=>item.lost);
+    const count=list.size-lostItems.length;
+    jump.append(element('small',count));
     jump.onclick=()=>panel.scrollIntoView({block:'start'});
     $('labels').append(jump);
-    panel.append(element('h3',title+' · '+list.size));
+    panel.append(element('h3',title+' · '+count));
+    const lostGroup=element('details','');
+    lostGroup.dataset.key='lost-items';
+    lostGroup.append(element('summary','Lost items · '+lostItems.length));
     if(!list.size)panel.append(element('p','Add a '+sections[section]+' entry in a chapter to start this list.'));
     for(const item of [...list.values()].sort((a,b)=>a.name.localeCompare(b.name))){
       const group=element('details','');
       const latest=item.history[0];
-      group.dataset.key=section+':'+JSON.stringify([item.name,item.location]);
-      const summary=element('summary',[item.name,item.location,item.quantity&&'On hand: '+item.quantity].filter(Boolean).join(' · '));
+      group.dataset.key=section+':'+JSON.stringify([item.name,item.location,!!latest.gm_only]);
+      const summary=element('summary',[item.name,item.location,item.quantity&&(item.lost?'Last count: ':'On hand: ')+item.quantity,section===6&&latest.gm_only&&'GM only'].filter(Boolean).join(' · '));
       summary.append(element('small','  /  '+item.history.length+' '+(item.history.length===1?'entry':'entries')));
       group.append(summary);
+      if(section===6){
+        if(item.status){
+          const who=item.status.inventory_changed_by===user?'you':'member '+item.status.inventory_changed_by.slice(0,8);
+          group.append(element('p',(item.lost?'Marked lost':'Restored')+' by '+who+' · '+new Date(item.status.inventory_changed_at).toLocaleString()));
+        }
+        if(!$('post').hidden){
+          const toggle=element('button',item.lost?'Restore to inventory':'Mark lost');
+          toggle.onclick=async()=>{
+            toggle.disabled=true;
+            try{
+              if(demo){
+                Object.assign(latest,{inventory_lost:!item.lost,inventory_changed_by:user,inventory_changed_at:new Date().toISOString()});
+                draw();
+              }else{
+                await request('/rest/v1/rpc/set_inventory_lost',{entry_id:latest.id,lost:!item.lost});
+                await refresh();
+              }
+            }catch(error){group.append(element('p',error.message))}
+            finally{toggle.disabled=false}
+          };
+          group.append(toggle);
+        }
+      }
       for(const row of item.history){
         const note=element('div','');
         note.className='sourceNote';
@@ -292,8 +320,9 @@ function showArchive(){
         note.append(element('p',row.body));
         group.append(note);
       }
-      panel.append(group);
+      (item.lost?lostGroup:panel).append(group);
     }
+    if(lostItems.length)panel.append(lostGroup);
     $('feed').append(panel);
   }
 }
