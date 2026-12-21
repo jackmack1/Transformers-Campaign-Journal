@@ -5,6 +5,7 @@ const $ = id => document.getElementById(id);
 let token, memberships, generation = 0;
 async function request(path, data, method = data ? 'POST':'GET') {
   const headers = {apikey, 'Content-Type':'application/json'};
+  if(method==='PATCH') headers.Prefer='return=representation';
   if (token) headers.Authorization = 'Bearer ' + token;
   const response = await fetch(url + path, {headers, method, body:JSON.stringify(data),cache:'no-store'});
   const text = await response.text();
@@ -23,8 +24,9 @@ $('login').onsubmit = async event => {
     $('password').value = '';
     if (!session.access_token) return report(Error('Check your email to confirm your account, then sign in.'));
     token = session.access_token;
+    user=session.user.id;
     $('login').hidden = true;
-    $('room').hidden = false;
+    $('room').hidden = false; $('logout').hidden=false;
     await request('/rest/v1/rpc/claim_diary_invites',{});
     memberships = await request('/rest/v1/diary_members?select=campaign,role&order=campaign');
     $('campaign').replaceChildren(...memberships.map(m=>new Option(m.campaign+' · '+m.role,m.campaign)));
@@ -34,15 +36,18 @@ $('login').onsubmit = async event => {
   finally { $('login').inert = false; }
 };
 function switchCampaign() {
-  $('post').reset();
+  entries=[]; selected=''; category=0; $('post').reset(); draw();
   $('feed').replaceChildren();
   const member = memberships[$('campaign').selectedIndex];
+  $('title').textContent=member.campaign;
+  $('role').textContent=member.role==='gm'?'GAME MASTER':member.role.toUpperCase();
   $('invites').hidden = member.role !== 'gm';
   $('invite').reset();
   $('pending').replaceChildren();
   $('inviteStatus').textContent = '';
   if (member.role === 'gm') listInvites().catch(report);
-  $('post').hidden = member.role === 'observer';
+  gm=member.role==='gm';
+  add.hidden=$('post').hidden = member.role === 'observer';
   $('privateLabel').hidden = member.role !== 'gm';
   refresh();
 }
@@ -53,27 +58,34 @@ async function refresh() {
   try {
     const rows = await request('/rest/v1/diary_entries?campaign=eq.'+encodeURIComponent(campaign)+'&order=created_at.desc&limit=100');
     if (generation !== current) return;
-    $('feed').replaceChildren(...rows.map(row=>{
-      const card = document.createElement('article');
-      const title = document.createElement('small');
-      title.textContent = [row.chapter,new Date(row.created_at).toLocaleString(),row.author.slice(0,8),row.gm_only?'GM only':'Shared'].join(' · ');
-      card.append(title,document.createTextNode('\n'+row.body));
-      return card;
-    }));
-    $('message').textContent = rows.length ? 'Showing the latest '+rows.length+' entries.' : 'No entries visible yet.';
-  } catch(error) { if (generation === current) { $('feed').replaceChildren(); report(error); } }
+    entries=rows;
+    draw();
+    $('message').textContent='Latest '+rows.length+' entries · '+new Date().toLocaleTimeString();
+  } catch(error) { if (generation === current) { entries=[]; draw(); report(error); } }
 }
 $('post').onsubmit = async event => {
   event.preventDefault();
-  const chapter = $('chapter').value.trim(), body = $('body').value.trim();
-  if (!chapter || !body) return report(Error('Enter a chapter and diary entry.'));
-  $('post').inert = $('campaign').disabled = true;
+  const chapter=$('chapter').value.trim(), body=$('body').value.trim(), display_name=$('player').value.trim();
+  const fields=Array.from($('extras').querySelectorAll('input'),input=>input.value.trim());
+  if(!chapter||!display_name||!body) return $('problem').textContent='Enter your name, chapter and notes.';
+  $('post').inert=true;
   try {
-    await request('/rest/v1/diary_entries',{campaign:$('campaign').value,chapter,body,gm_only:$('private').checked});
-    $('body').value = '';
-    await refresh();
-  } catch(error) { report(error); }
-  finally { $('post').inert = $('campaign').disabled = false; }
+    const data={body,fields};
+    if(!editing) Object.assign(data,{campaign:$('campaign').value,chapter,display_name,section:category,gm_only:gm && $('private').checked});
+    if(demo){
+      if(editing) Object.assign(editing,data,{edited_at:Date.now()});
+      else entries.unshift({...data,author:user,created_at:Date.now()});
+    } else if(editing){
+      const revision=editing.edited_at?'eq.'+encodeURIComponent(editing.edited_at):'is.null';
+      const updated=await request('/rest/v1/diary_entries?id=eq.'+editing.id+'&edited_at='+revision,data,'PATCH');
+      if(!updated.length) throw Error('This entry changed. Copy your notes and refresh before editing again.');
+    } else await request('/rest/v1/diary_entries',data);
+    if(!editing) { playerName=display_name; try{localStorage.setItem('player-'+user,playerName)}catch{} }
+    selected=chapter;
+    $('editor').close();
+    if(demo) draw(); else await refresh();
+  }catch(error){$('problem').textContent=error.message}
+  finally{$('post').inert=false}
 };
 $('campaign').onchange = switchCampaign;
 async function listInvites() {
@@ -117,3 +129,110 @@ $('logout').onclick = async () => {
   try { await request('/auth/v1/logout?scope=local',{}); }
   finally { location.reload(); }
 };
+const sections=['Chapter journal','System name','Enemy faction','World notes','NPC notes','Characters','Ships Inventory'];
+let entries=[],selected='',category=0;
+let user,gm=false,demo=false,editing,playerName='';
+const prompts=[['Title','Session date'],['System','Observations'],['Faction','Encounter'],['Planet','Location'],['NPC name','Affiliation','Relationship'],['Character','Equipment'],['Item','Quantity','Storage location']];
+const add=element('button','＋ New entry');
+add.hidden=true;
+$('heading').after(add);
+add.onclick=()=>compose();
+$('cancel').onclick=()=>$('editor').close();
+$('editor').oncancel=e=>{if($('post').inert)e.preventDefault()};
+function compose(row){
+  editing=row;
+  $('post').reset();
+  $('problem').textContent='';
+  $('editorTitle').textContent=sections[category];
+  $('save').textContent=row?'Save changes':'Post entry';
+  $('chapter').value=row?.chapter||selected;
+  $('chapter').readOnly=$('player').readOnly=!!row;
+  try{playerName=localStorage.getItem('player-'+user)||playerName}catch{}
+  $('player').value=row?(row.display_name||'Original author'):playerName;
+  $('private').checked=!!row?.gm_only;
+  $('private').disabled=!!row;
+  $('body').value=row?.body||'';
+  $('extras').replaceChildren(...prompts[category].map((name,i)=>{
+    const label=element('label',name+' (optional)');
+    const input=document.createElement('input');
+    input.maxLength=160;
+    if(name==='Session date') input.type='date';
+    input.value=row?.fields?.[i]||'';
+    label.append(input);return label;
+  }));
+  $('editor').showModal();
+  ($('player').value?$('body'):$('player')).focus();
+}
+function kind(row){
+  if(Number.isInteger(row.section)) return row.section;
+  if(row.body.includes('INITIAL NAVIGATION SURVEY')) return 1;
+  return Math.max(0,sections.findIndex(name=>row.body.startsWith('['+name+'] ')));
+}
+function element(tag,text){
+  const node=document.createElement(tag);
+  node.textContent=text;
+  return node;
+}
+function draw(){
+  const chapters=[...new Set(entries.map(r=>r.chapter))];
+  if(!chapters.includes(selected)) selected=chapters[0]||'';
+  $('chapter').value=selected;
+  $('chapters').replaceChildren(...chapters.map(name=>{
+    const button=element('button',name);
+    button.setAttribute('aria-pressed',name===selected);
+    button.onclick=()=>{selected=name;draw()};
+    return button;
+  }));
+  const rows=entries.filter(r=>r.chapter===selected);
+  $('labels').replaceChildren(...sections.map((name,i)=>{
+    const button=element('button',name);
+    button.prepend(element('span',['▤','◎','◇','◉','▥','♙','⬡'][i]));
+    button.append(element('small',rows.filter(r=>kind(r)===i).length));
+    button.setAttribute('aria-pressed',i===category);
+    button.onclick=()=>{category=i;draw()};
+    return button;
+  }));
+  $('heading').textContent=sections[category];
+  const cards=rows.filter(r=>kind(r)===category).map(row=>{
+    const card=document.createElement('article');
+    const body=row.body.replace(/^\[[^\n\]]+\] /,m=>m==='['+sections[category]+'] '? '':m);
+    const stamp=t=>new Date(t).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'});
+    const author=row.display_name||(row.body.includes('INITIAL NAVIGATION SURVEY')?'GM archive':'Member '+row.author.slice(0,8));
+    const line=element('div','');line.className='byline';
+    line.append(element('strong',author),element('time',stamp(row.created_at)));
+    if(row.edited_at)line.append(element('small','Edited '+stamp(row.edited_at)));
+    if(row.gm_only)line.append(element('small','GM only'));
+    if(gm||(!add.hidden&&row.author===user)){
+      const edit=element('button','Edit');edit.onclick=()=>compose(row);line.append(edit);
+    }
+    card.append(line);
+    prompts[category].forEach((name,i)=>{
+      const value=row.fields?.[i];
+      if(value)card.append(element(i?'div':'h3',i?name+' · '+value:value));
+    });
+    if(body.includes('\n') || body.length>350){
+      const details=document.createElement('details');
+      const cut=body.indexOf('\n')>0?body.indexOf('\n'):90;
+      details.append(element('summary',body.slice(0,cut)),element('p',body.slice(cut).trim()));
+      card.append(details);
+    }else card.append(element('p',body));
+    return card;
+  });
+  $('feed').replaceChildren(...(cards.length?cards:[element('p','No entries in this section yet.')]));
+}
+$('preview').onclick=()=>{
+  $('login').hidden=$('refresh').hidden=$('campaign').parentElement.hidden=true;
+  $('room').hidden=$('logout').hidden=false;
+  $('logout').textContent='Exit preview';
+  $('logout').onclick=()=>{history.replaceState(null,'',location.pathname);location.reload()};
+  $('message').textContent='Preview · Changes last until you reload';
+  demo=true;user='sample';playerName='Scout';
+  $('privateLabel').hidden=true;
+  add.hidden=$('post').hidden=false;
+  $('role').textContent='COMMAND DECK';
+  entries=['The crew intercepted a faint signal beyond the relay.','A second transmission arrived just before departure.','Aster Reach','Relay sentinels','An abandoned beacon orbits the outer moon.','Dockmaster Vale','Pathfinder','Two spare power cells'].map((body,i)=>({chapter:i===1?'02 · Departure':'01 · New beginnings',body,section:i<2?0:i-1,author:user,display_name:'Scout',created_at:Date.now()-60000*i}));
+  draw();
+};
+if (location.hash === '#preview') document.getElementById('preview').click();
+
+
