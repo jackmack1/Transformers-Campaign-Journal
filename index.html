@@ -10,6 +10,13 @@
 <button>Sign in</button> <button value="signup">Create account</button> <button type="button" id="preview">Preview hub</button></form>
 <section hidden id="room"><div class="bar"><nav id="chapters"></nav>
 <label>Campaign<select id="campaign"></select></label></div><div class="layout"><aside><small>CHAPTER RECORDS</small><nav id="labels"></nav></aside><main><div class="bar"><h2 id="heading"></h2><button id="refresh">Refresh</button></div><div id="feed"></div>
+<div id="management" hidden><button id="renameChapter">Rename chapter</button> <button id="deleteChapter" style="color:#ffb9b9">Delete chapter</button></div>
+<dialog id="manage"><form id="manageForm">
+<h2 id="actionTitle"></h2><p id="scope"></p>
+<label id="renameLabel">New chapter title<input id="newTitle" maxlength="160"></label>
+<output id="actionError"></output>
+<button id="applyAction"></button> <button type="button" id="dismiss">Cancel</button>
+</form></dialog>
 <details hidden id="invites"><summary>Invite players</summary>
 <form id="invite"><label>Player email<input required type="email" maxlength="320" id="recipient"></label>
 <button>Authorize player</button>
@@ -24,4 +31,4 @@
 <label id="privateLabel"><input type="checkbox" id="private"> GM only</label>
 <output id="problem"></output><button id="save">Post entry</button> <button type="button" id="cancel">Cancel</button></form></dialog>
 </main></div></section>
-<script src="supabase.js"></script><script src="archive.js"></script><script src="diary.js?v=gmchapters"></script></html>
+<script src="supabase.js"></script><script src="archive.js"></script><script src="diary.js?v=manage2"></script></html>

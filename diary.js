@@ -26,6 +26,7 @@ function startSync(){
   }
   pending=null;
   for(const event of ['INSERT','UPDATE']){
+    current.on('postgres_changes',{event,schema:'public',table:'diary_chapter_changes',filter:'campaign=eq.'+campaign},changed);
     current.on('postgres_changes',{event,schema:'public',table:'diary_entries',filter:'campaign=eq.'+campaign},changed);
   }
   current.subscribe(status=>{
@@ -129,6 +130,10 @@ async function refresh() {
 $('post').onsubmit = async event => {
   event.preventDefault();
   const chapter=$('chapter').value.trim(), body=$('body').value.trim(), display_name=$('player').value.trim();
+  if(!editing && $('chapter').readOnly && !entries.some(row=>row.chapter===chapter))
+    return $('problem').textContent='This chapter changed. Copy your notes and reopen the correct chapter.';
+  if(!editing && !$('chapter').readOnly && entries.some(row=>row.chapter.toLowerCase()===chapter.toLowerCase()))
+    return $('problem').textContent='That chapter already exists.';
   const fields=Array.from($('extras').querySelectorAll('input'),input=>input.value.trim());
   if(!chapter||!display_name||!body) return $('problem').textContent='Enter your name, chapter and notes.';
   $('post').inert=true;
@@ -292,9 +297,57 @@ function showArchive(){
     $('feed').append(panel);
   }
 }
+let action;
+const management=$('management');
+$('heading').parentElement.after(management);
+management.style.marginBottom='16px';
+function manage(operation){
+  if(!gm || overview || !selected)return;
+  const ids=entries.filter(row=>row.chapter===selected).map(row=>row.id);
+  action={operation,old_title:selected,target_campaign:$('campaign').value,expected_ids:ids};
+  const deleting=operation==='delete';
+  $('actionTitle').textContent=deleting?'Delete chapter?':'Rename chapter';
+  $('scope').textContent='“'+selected+'” contains '+ids.length+(ids.length===1?' entry. ':' entries. ')+
+    (deleting?'All entries, including GM notes, will disappear from the journal and campaign lists for everyone. Only a database administrator can recover them.':'All entries and campaign references will use the new title.');
+  $('renameLabel').hidden=deleting;
+  $('newTitle').value=selected;
+  $('applyAction').textContent=deleting?'Delete chapter':'Save title';
+  $('applyAction').style.background=deleting?'#ffaaaa':'';
+  $('actionError').textContent='';
+  $('manage').showModal();
+  if(deleting)$('dismiss').focus();else $('newTitle').select();
+}
+$('renameChapter').onclick=()=>manage('rename');
+$('deleteChapter').onclick=()=>manage('delete');
+$('dismiss').onclick=()=>$('manage').close();
+$('manage').oncancel=e=>{if($('manageForm').inert)e.preventDefault()};
+$('manageForm').onsubmit=async event=>{
+  event.preventDefault();
+  const deleting=action.operation==='delete';
+  const new_title=deleting?null:$('newTitle').value.trim();
+  if(!deleting&&!new_title)return $('actionError').textContent='Enter a chapter title.';
+  $('manageForm').inert=true;
+  try{
+    await request('/rest/v1/rpc/manage_diary_chapter',{...action,new_title});
+    generation++;
+    if(deleting){
+      entries=entries.filter(r=>r.chapter!==action.old_title);
+      overview=true;
+    }else{
+      for(const row of entries)if(row.chapter===action.old_title)row.chapter=new_title;
+      selected=new_title;
+    }
+    $('manage').close();
+    draw();
+    await refresh();
+  }catch(error){$('actionError').textContent=error.message}
+  finally{$('manageForm').inert=false}
+};
 function draw(){
   const chapters=[...new Set(entries.map(r=>r.chapter))];
+  if(selected&&!chapters.includes(selected))overview=true;
   if(!chapters.includes(selected)) selected=chapters[0]||'';
+  management.hidden=!gm||overview||!selected;
   const parent=element('button','Campaign');
   parent.setAttribute('aria-pressed',overview);
   parent.onclick=()=>{overview=true;draw()};
