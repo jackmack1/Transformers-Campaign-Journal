@@ -2,7 +2,23 @@
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Shared campaign diary</title>
 <link rel="stylesheet" href="hub.css">
-<header><b>◈ &nbsp; TRANSFORMERS</b><span>CAMPAIGN JOURNAL</span><button id="logout" hidden>Sign out</button></header>
+<header><b>◈ &nbsp; TRANSFORMERS</b><span>CAMPAIGN JOURNAL</span><button id="master" hidden>Master console</button><button id="logout" hidden>Sign out</button></header>
+<dialog id="consolePanel" aria-labelledby="consoleTitle">
+<div class="bar"><h2 id="consoleTitle">Master console</h2><button id="closeConsole">Close</button></div>
+<form id="createCampaign">
+<label>New campaign name<input id="newCampaign" required maxlength="100" placeholder="Campaign title"></label>
+<button>Create campaign</button>
+</form>
+<form id="promote">
+<label>Manage game masters<select id="targetCampaign" required></select></label>
+<p id="roster"></p>
+<label>Confirmed account email<input type="email" required id="gmEmail" autocomplete="off"></label>
+<button>Review promotion</button>
+<div hidden id="review"><p id="grantText"></p>
+<button type="button" id="grant">Confirm GM access</button> <button type="button" id="back">Cancel</button></div>
+</form>
+<output id="consoleStatus"></output>
+</dialog>
 <div class="hero"><small id="role">CAMPAIGN ARCHIVE</small><h1 id="title">Legacy of the Primes</h1></div>
 <output id="message">Sign in with your campaign account.</output>
 <form id="login"><label>Email<input required type="email" autocomplete="username" id="email"></label>
@@ -31,4 +47,4 @@
 <label id="privateLabel"><input type="checkbox" id="private"> GM only</label>
 <output id="problem"></output><button id="save">Post entry</button> <button type="button" id="cancel">Cancel</button></form></dialog>
 </main></div></section>
-<script src="supabase.js"></script><script src="archive.js?v=lost1"></script><script src="diary.js?v=lost1"></script></html>
+<script src="supabase.js"></script><script src="archive.js?v=lost1"></script><script src="diary.js?v=master1"></script></html>

@@ -67,6 +67,8 @@ $('login').onsubmit = async event => {
     client.auth.onAuthStateChange((event,next)=>{
       if(next) token=next.access_token;
       if(event==='SIGNED_OUT'){
+        $('master').hidden=true;
+        $('consolePanel').close();
         stopSync();
         token=null;
         $('feed').replaceChildren();
@@ -81,11 +83,89 @@ $('login').onsubmit = async event => {
     $('room').hidden = false; $('logout').hidden=false;
     await request('/rest/v1/rpc/claim_diary_invites',{});
     memberships = await request('/rest/v1/diary_members?select=campaign,role&order=campaign');
+    request('/rest/v1/diary_masters?select=user_id').then(rows=>{
+      $('master').hidden=!token||!rows.some(row=>row.user_id===user);
+    }).catch(report);
     $('campaign').replaceChildren(...memberships.map(m=>new Option(m.campaign+' · '+m.role,m.campaign)));
     if (!memberships.length) return report(Error('No campaign assigned. Give your GM your account ID '+session.user.id));
     switchCampaign();
   } catch(error) { report(error); }
   finally { $('login').inert = false; }
+};
+const panel=$('consolePanel');
+const targetCampaign=$('targetCampaign');
+let reviewGrant;
+function clearReview(){
+  reviewGrant=null;
+  $('review').hidden=true;
+}
+function consoleCall(action_name,campaign_name,member_email=null){
+  return request('/rest/v1/rpc/diary_console',{action_name,campaign_name,member_email});
+}
+function roster(emails){
+  $('roster').textContent='Current GMs · '+emails.join(', ');
+}
+async function loadRoster(){
+  clearReview();
+  const name=targetCampaign.value;
+  $('roster').textContent='Loading…';
+  try{
+    const emails=await consoleCall('list',name);
+    if(name===targetCampaign.value)roster(emails);
+  }catch(error){$('roster').textContent=error.message}
+}
+function setTargets(name){
+  targetCampaign.replaceChildren(...memberships.filter(m=>m.role==='gm').map(m=>new Option(m.campaign,m.campaign)));
+  if([...targetCampaign.options].some(o=>o.value===name))targetCampaign.value=name;
+}
+$('master').onclick=()=>{
+  setTargets($('campaign').value);
+  $('consoleStatus').textContent='';
+  $('gmEmail').value='';
+  panel.showModal();
+  loadRoster();
+};
+$('closeConsole').onclick=()=>panel.close();
+targetCampaign.onchange=()=>{ $('gmEmail').value='';loadRoster(); };
+$('gmEmail').oninput=$('back').onclick=clearReview;
+$('createCampaign').onsubmit=async event=>{
+  event.preventDefault();
+  const name=$('newCampaign').value.trim();
+  if(!name)return;
+  panel.inert=true;
+  try{
+    const emails=await consoleCall('create',name);
+    memberships.push({campaign:name,role:'gm'});
+    $('campaign').add(new Option(name+' · gm',name));
+    $('campaign').value=name;
+    switchCampaign();
+    clearReview();
+    setTargets(name);
+    roster(emails);
+    $('newCampaign').value=$('gmEmail').value='';
+    $('consoleStatus').textContent='Created '+name+'. Close the console and select New chapter to begin.';
+  }catch(error){$('consoleStatus').textContent=error.message}
+  finally{panel.inert=false}
+};
+$('promote').onsubmit=event=>{
+  event.preventDefault();
+  reviewGrant={campaign:targetCampaign.value,email:$('gmEmail').value.trim()};
+  $('grantText').textContent='Give '+reviewGrant.email+' GM access to '+reviewGrant.campaign+'? They can read private GM notes, edit entries, manage chapters and invite players in this campaign.';
+  $('review').hidden=false;
+  $('grant').focus();
+};
+$('grant').onclick=async()=>{
+  if(!reviewGrant)return;
+  const {campaign,email}=reviewGrant;
+  panel.inert=true;
+  try{
+    roster(await consoleCall('promote',campaign,email));
+    $('consoleStatus').textContent=email+' is a GM for '+campaign+'. They can sign in again to see their controls.';
+    $('gmEmail').value='';
+    clearReview();
+    if(campaign===$('campaign').value)listInvites().catch(report);
+  }catch(error){$('consoleStatus').textContent=error.message}
+  finally{panel.inert=false}
 };
 function switchCampaign() {
   entries=[]; selected=''; category=0; overview=true; $('post').reset();
