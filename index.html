@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shared campaign diary</title>
+<style>
+body{background:#071322;color:#e5f3ff;font:16px/1.55 system-ui;margin:5vh auto;padding:0 5%;max-width:760px;color-scheme:dark}
+small,output{color:#8edfff}form,article{background:#10243b;padding:20px;border:1px solid #315577;margin:16px 0;border-radius:8px}
+input,textarea,button,select{box-sizing:border-box;font:inherit;padding:10px;background:#091a30;color:inherit;border:1px solid #437097;border-radius:5px;margin:6px 0 12px}
+input:not([type=checkbox]),textarea,select{width:100%}button{cursor:pointer;background:#76d9ff;color:#062039}article{white-space:pre-wrap;overflow-wrap:anywhere}label,output{display:block}
+</style>
+<small>TRANSFORMERS / CAMPAIGN ARCHIVE</small><h1>Shared diary</h1>
+<output id="message">Sign in with your campaign account.</output>
+<form id="login"><label>Email<input required type="email" autocomplete="username" id="email"></label>
+<label>Password<input required type="password" autocomplete="current-password" id="password"></label>
+<button>Sign in</button> <button value="signup">Create account</button></form>
+<section hidden id="room"><button id="logout">Sign out</button>
+<label>Campaign<select id="campaign"></select></label>
+<details hidden id="invites"><summary>Invite players</summary>
+<form id="invite"><label>Player email<input required type="email" maxlength="320" id="recipient"></label>
+<button>Authorize player</button>
+<p>Pending invitations expire in 14 days. Send the link yourself. Players must confirm the invited email and sign in.</p>
+<button type="button" id="copy">Copy invitation</button>
+<output id="inviteStatus"></output><div id="pending"></div></form></details>
+<form id="post" hidden><label>Chapter<input id="chapter" required maxlength="160"></label>
+<label>Diary entry<textarea id="body" required rows="5" maxlength="20000"></textarea></label>
+<label id="privateLabel"><input type="checkbox" id="private"> GM only</label>
+<button>Post entry</button></form>
+<button id="refresh">Refresh diary</button><div id="feed"></div></section>
+<script src="diary.js"></script></html>
