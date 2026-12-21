@@ -211,7 +211,8 @@ function compose(row){
   $('save').textContent=row?'Save changes':'Post entry';
   $('chapter').value=row?.chapter||selected;
   $('chapter').placeholder='Enter a new chapter title';
-  $('chapter').readOnly=$('player').readOnly=!!row;
+  $('chapter').readOnly=true;
+  $('player').readOnly=!!row;
   try{playerName=localStorage.getItem('player-'+user)||playerName}catch{}
   $('player').value=row?(row.display_name||'Original author'):playerName;
   $('private').checked=!!row?.gm_only;
@@ -253,6 +254,9 @@ function showArchive(){
   $('heading').textContent='Campaign overview';
   $('labels').replaceChildren();
   $('feed').replaceChildren();
+  if(!gm && !$('post').hidden){
+    $('feed').append(element('p',entries.length?'Choose a chapter above to add an entry.':'Your GM hasn’t shared a chapter yet.'));
+  }
   for(const [section,list] of lists){
     const title=archiveNames[section];
     const panel=element('article','');
@@ -300,11 +304,13 @@ function draw(){
     button.onclick=()=>visit(name);
     return button;
   }));
-  add.hidden=$('post').hidden;
+  add.hidden=$('post').hidden || (overview ? !gm : !selected);
   add.textContent=overview?'＋ New chapter':'＋ New entry';
   add.onclick=()=>{
     if(!overview)return compose();
+    if(!gm)return;
     overview=false;category=0;draw();compose();
+    $('chapter').readOnly=false;
     $('chapter').value='';
     $('chapter').focus();
   };
