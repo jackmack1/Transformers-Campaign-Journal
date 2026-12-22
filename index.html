@@ -38,8 +38,16 @@
 <section id="inbox" hidden><h2>Campaign invitations</h2><div id="offers"></div></section>
 <output id="inviteNotice"></output>
 <output id="message">Sign in with your campaign account.</output>
+<button id="retryStart" hidden>Try again</button>
+<form id="firstProfile" hidden aria-labelledby="setupTitle">
+<h2 id="setupTitle">Create your player profile</h2>
+<label>Default nickname<input id="firstName" required maxlength="48" autocomplete="nickname" placeholder="Your player name" aria-describedby="setupHelp"></label>
+<p id="setupHelp">Your group will see this name on campaign rosters and new entries. You can change it later in My profile or choose a different name for each campaign.</p>
+<button>Save and continue</button>
+<output id="setupError" role="alert"></output>
+</form>
 <form id="login">
-<p>Already registered? Sign in to review invitations. New players can create an account with the invited email, confirm it, then sign in and select <strong>Join campaign</strong>.</p>
+<p>Already registered? Sign in to review invitations. New players can create an account with the invited email, confirm it, then sign in, choose a nickname and select <strong>Join campaign</strong>.</p>
 <label>Email<input required type="email" autocomplete="username" id="email"></label>
 <label>Password<input required type="password" autocomplete="current-password" id="password"></label>
 <button>Sign in</button> <button value="signup">Create account</button> <button type="button" id="preview">Preview hub</button></form>
@@ -85,4 +93,4 @@
 <label id="privateLabel"><input type="checkbox" id="private"> GM only</label>
 <output id="problem"></output><button id="save">Post entry</button> <button type="button" id="cancel">Cancel</button></form></dialog>
 </main></div></section>
-<script src="supabase.js"></script><script src="archive.js?v=lost1"></script><script src="diary.js?v=profile1"></script></html>
+<script src="supabase.js"></script><script src="archive.js?v=lost1"></script><script src="diary.js?v=profile2"></script></html>

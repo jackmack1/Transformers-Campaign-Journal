@@ -69,6 +69,8 @@ $('login').onsubmit = async event => {
     client.auth.onAuthStateChange((event,next)=>{
       if(next) token=next.access_token;
       if(event==='SIGNED_OUT'){
+        $('firstProfile').hidden=true;
+        $('retryStart').hidden=true;
         $('leaveDialog').close();
         $('profilePage').close();
         $('profileButton').hidden=true;
@@ -95,18 +97,58 @@ $('login').onsubmit = async event => {
     user=session.user.id;
     $('login').hidden = true;
     $('logout').hidden=false;
-    await loadMemberships();
-    $('profileButton').hidden=false;
-    await checkOffers();
-    inboxTimer=setInterval(()=>{if(!document.hidden)checkOffers()},15000);
-    request('/rest/v1/diary_masters?select=user_id').then(rows=>{
-      $('master').hidden=!token||!rows.some(row=>row.user_id===user);
-    }).catch(report);
+    await startJournal();
   } catch(error) { report(error); }
   finally { $('login').inert = false; }
 };
 let inboxTimer, checking=false, responding=false, lastOffers='';
 let nickname='',leaving='';
+async function startJournal(){
+  $('retryStart').hidden=true;
+  $('message').textContent='Loading journal…';
+  try{
+    if(!nickname){
+      const [profile]=await request('/rest/v1/diary_profiles?select=nickname');
+      if(!token)return;
+      nickname=profile?.nickname||'';
+      if(!nickname){
+        $('message').textContent='';
+        $('firstProfile').hidden=false;
+        $('firstName').focus();
+        return;
+      }
+    }
+    await loadMemberships();
+    if(!token)return;
+    $('profileButton').hidden=false;
+    await checkOffers();
+    if(!token)return;
+    inboxTimer=setInterval(()=>{if(!document.hidden)checkOffers()},15000);
+    request('/rest/v1/diary_masters?select=user_id').then(rows=>{
+      $('master').hidden=!token||!rows.some(row=>row.user_id===user);
+    }).catch(report);
+  }catch(error){
+    if(token){report(error);$('retryStart').hidden=false}
+  }
+}
+$('retryStart').onclick=startJournal;
+$('firstProfile').onsubmit=async event=>{
+  event.preventDefault();
+  $('firstProfile').inert=true;
+  $('setupError').textContent='';
+  try{
+    await saveNickname($('firstName').value);
+    $('firstProfile').hidden=true;
+    if(token)await startJournal();
+  }catch(error){$('setupError').textContent=error.message}
+  finally{$('firstProfile').inert=false}
+};
+async function saveNickname(value){
+  const name=value.trim();
+  if(!name||name.includes('@'))throw Error('Choose a nickname without an email address.');
+  await request('/rest/v1/rpc/save_diary_nickname',{chosen_name:name});
+  nickname=name;
+}
 function profileList(){
   const joined=$('joined');
   joined.replaceChildren();
@@ -149,12 +191,9 @@ $('profileButton').onclick=async()=>{
 };
 $('nicknameForm').onsubmit=async event=>{
   event.preventDefault();
-  const name=$('nickname').value.trim();
-  if(!name||name.includes('@'))return $('profileStatus').textContent='Choose a nickname without an email address.';
   $('nicknameForm').inert=true;
   try{
-    await request('/rest/v1/rpc/save_diary_nickname',{chosen_name:name});
-    nickname=name;
+    await saveNickname($('nickname').value);
     $('profileStatus').textContent='Nickname saved.';
     if(memberships.length)await refresh();
   }catch(error){$('profileStatus').textContent=error.message}
@@ -203,7 +242,7 @@ async function loadMemberships(preferred){
   switchCampaign();
 }
 async function checkOffers(){
-  if(!token||checking||responding)return;
+  if(!token||!nickname||!memberships||checking||responding)return;
   checking=true;
   try{
     const rows=await request('/rest/v1/rpc/diary_inbox',{});
