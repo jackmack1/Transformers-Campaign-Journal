@@ -56,15 +56,54 @@ async function request(path, data, method = data ? 'POST':'GET') {
   return result;
 }
 function report(error) { $('message').textContent = error.message; }
+function clearPasswords(){
+  $('password').value=$('confirmPassword').value='';
+  $('showPassword').checked=false;
+  $('password').type=$('confirmPassword').type='password';
+}
+function showAccess(signup){
+  clearPasswords();
+  $('access').hidden=true;
+  $('login').hidden=false;
+  $('accessStatus').textContent='';
+  $('accessTitle').textContent=$('accessSubmit').textContent=signup?'Create account':'Sign in';
+  $('signupHelp').hidden=$('signupFields').hidden=$('confirmPassword').disabled=!signup;
+  $('password').autocomplete=signup?'new-password':'current-password';
+  $('password').minLength=signup?8:1;
+  if(signup)$('password').setAttribute('aria-describedby','passwordHelp');
+  else $('password').removeAttribute('aria-describedby');
+  $('email').focus();
+}
+$('chooseLogin').onclick=()=>showAccess(false);
+$('chooseSignup').onclick=()=>showAccess(true);
+$('accessBack').onclick=()=>{
+  clearPasswords();
+  $('login').hidden=true;
+  $('access').hidden=false;
+  $($('confirmPassword').disabled?'chooseLogin':'chooseSignup').focus();
+};
+$('showPassword').onchange=()=>{
+  $('password').type=$('confirmPassword').type=$('showPassword').checked?'text':'password';
+};
 $('login').onsubmit = async event => {
   event.preventDefault();
-  const signup = event.submitter?.value === 'signup';
+  const signup = !$('confirmPassword').disabled;
+  if(signup && $('password').value!==$('confirmPassword').value){
+    $('accessStatus').textContent='Passwords do not match. Enter the same password twice.';
+    $('confirmPassword').focus();
+    return;
+  }
+  $('accessStatus').textContent=signup?'Creating account…':'Signing in…';
   $('login').inert = true;
   try {
     const session = await request('/auth/v1/' + (signup ? 'signup':'token?grant_type=password'),
       {email:$('email').value.trim(),password:$('password').value});
-    $('password').value = '';
-    if (!session.access_token) return report(Error('Check your email to confirm your account, then sign in.'));
+    clearPasswords();
+    if (!session.access_token){
+      showAccess(false);
+      $('accessStatus').textContent='Check your email to confirm your account, then return here to sign in.';
+      return;
+    }
     client=window.supabase.createClient(url,apikey,{auth:{persistSession:false,detectSessionInUrl:false,autoRefreshToken:true}});
     client.auth.onAuthStateChange((event,next)=>{
       if(next) token=next.access_token;
@@ -99,7 +138,7 @@ $('login').onsubmit = async event => {
     $('login').hidden = true;
     $('logout').hidden=false;
     await startJournal();
-  } catch(error) { report(error); }
+  } catch(error) { $('accessStatus').textContent=error.message; }
   finally { $('login').inert = false; }
 };
 let inboxTimer, checking=false, responding=false, lastOffers='';
@@ -590,10 +629,7 @@ $('post').onsubmit = async event => {
   try {
     const data={body,fields};
     if(!editing) Object.assign(data,{campaign:$('campaign').value,chapter,display_name,section:category,gm_only:gm && $('private').checked});
-    if(demo){
-      if(editing) Object.assign(editing,data,{edited_at:Date.now()});
-      else entries.unshift({...data,author:user,created_at:Date.now()});
-    } else if(editing){
+    if(editing){
       const revision=editing.edited_at?'eq.'+encodeURIComponent(editing.edited_at):'is.null';
       const updated=await request('/rest/v1/diary_entries?id=eq.'+editing.id+'&edited_at='+revision,data,'PATCH');
       if(!updated.length) throw Error('This entry changed. Copy your notes and refresh before editing again.');
@@ -601,7 +637,7 @@ $('post').onsubmit = async event => {
     if(!editing) { playerName=display_name; try{localStorage.setItem('player-'+user,playerName)}catch{} }
     selected=chapter;
     $('editor').close();
-    if(demo) draw(); else await refresh();
+    await refresh();
   }catch(error){$('problem').textContent=error.message}
   finally{$('post').inert=false}
 };
@@ -658,7 +694,7 @@ $('logout').onclick = async () => {
 };
 const sections=['Chapter journal','System name','Enemy faction','World notes','NPC notes','Characters','Ships Inventory'];
 let overview=true,entries=[],selected='',category=0;
-let user,gm=false,demo=false,editing,playerName='';
+let user,gm=false,editing,playerName='';
 const prompts=[['Title','Session date'],['System','Observations'],['Faction','Encounter'],['Planet','Location'],['NPC name','Affiliation','Relationship'],['Character','Equipment'],['Item','Quantity','Storage location']];
 const add=element('button','＋ New entry');
 add.hidden=true;
@@ -753,13 +789,8 @@ function showArchive(){
           toggle.onclick=async()=>{
             toggle.disabled=true;
             try{
-              if(demo){
-                Object.assign(latest,{inventory_lost:!item.lost,inventory_changed_by:user,inventory_changed_at:new Date().toISOString()});
-                draw();
-              }else{
-                await request('/rest/v1/rpc/set_inventory_lost',{entry_id:latest.id,lost:!item.lost});
-                await refresh();
-              }
+              await request('/rest/v1/rpc/set_inventory_lost',{entry_id:latest.id,lost:!item.lost});
+              await refresh();
             }catch(error){group.append(element('p',error.message))}
             finally{toggle.disabled=false}
           };
@@ -897,23 +928,5 @@ function draw(){
   });
   $('feed').replaceChildren(...(cards.length?cards:[element('p','No entries in this section yet.')]));
 }
-$('preview').onclick=()=>{
-  $('login').hidden=$('refresh').hidden=$('campaign').parentElement.hidden=true;
-  $('room').hidden=$('logout').hidden=false;
-  $('logout').textContent='Exit preview';
-  $('logout').onclick=()=>{history.replaceState(null,'',location.pathname);location.reload()};
-  $('message').textContent='Preview · Changes last until you reload';
-  demo=true;user='sample';playerName='Scout';
-  $('nameEditor').hidden=true;
-  renderCrew([{player_name:'Beacon',member_role:'gm'},{player_name:'Scout',member_role:'player',is_me:true}]);
-  $('privateLabel').hidden=true;
-  add.hidden=$('post').hidden=false;
-  $('role').textContent='COMMAND DECK';
-  entries=['The crew intercepted a faint signal beyond the relay.','A second transmission arrived just before departure.','Aster Reach','Relay sentinels','An abandoned beacon orbits the outer moon.','Dockmaster Vale','Pathfinder','Two spare power cells'].map((body,i)=>({chapter:i===1?'02 · Departure':'01 · New beginnings',body,section:i<2?0:i-1,author:user,display_name:'Scout',created_at:Date.now()-60000*i}));
-  entries[7].fields=['Power cells','2','Cargo bay'];
-  entries.unshift({...entries[7],chapter:'02 · Departure',fields:['Power cells','1','Cargo bay'],body:'Used one cell to repair the relay.',created_at:Date.now()});
-  draw();
-};
-if (location.hash === '#preview') document.getElementById('preview').click();
 
 

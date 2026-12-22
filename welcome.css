@@ -24,3 +24,14 @@ body:has(.welcome) output:empty{display:none}
 .offerDetails button:first-of-type{background:#84e6ff;color:#03142c;font-weight:bold}
 .offerDetails button:first-of-type:hover{background:#c2f4ff}
 @media(max-width:540px){.offerDetails div{flex-basis:100%}.offerDetails button{flex:auto}}
+#access:not([hidden]){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:16px;max-width:720px;margin:clamp(24px,5vw,56px) auto}
+#access button{text-align:left;padding:24px;border-radius:10px;border-top:2px solid #68dcff;background:linear-gradient(120deg,#12345a,#091b32)}
+#access button:hover,#access button:focus-visible{border-color:#68dcff;background:#143d68}
+#access strong{display:block;font-size:22px;color:#effaff;margin-bottom:8px}
+#access strong::after{content:'→';float:right;color:#68dcff}
+#access span,#login p{color:#bbd3ee;line-height:1.5}
+#login,#firstProfile{max-width:540px;margin:24px auto}
+#login h2{margin-top:0}
+#passwordHelp{font-size:14px;margin:-8px 0 16px}
+#showPassword{accent-color:#75dcff}
+#accessSubmit,#accessBack{margin-top:16px}

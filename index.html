@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Transformers Campaign Journal</title>
-<link rel="stylesheet" href="hub.css"><link rel="stylesheet" href="welcome.css?v=invites1">
+<link rel="stylesheet" href="hub.css"><link rel="stylesheet" href="welcome.css?v=welcome2">
 <header><b>◈ &nbsp; TRANSFORMERS</b><span>CAMPAIGN JOURNAL</span><button id="profileButton" hidden>My profile</button><button id="master" hidden>Master console</button><button id="logout" hidden>Sign out</button></header>
 <dialog id="profilePage" aria-labelledby="profileHeading">
 <div class="bar"><h2 id="profileHeading">My profile</h2><button id="profileClose">Close</button></div>
@@ -37,7 +37,7 @@
 <div class="hero welcome" id="campaignHero"><small id="role">TRANSFORMERS</small><h1 id="title">Campaign Journal</h1></div>
 <section id="inbox" hidden><h2>Campaign invitations</h2><div id="offers"></div></section>
 <output id="inviteNotice"></output>
-<output id="message">Sign in with your campaign account.</output>
+<output id="message"></output>
 <button id="retryStart" hidden>Try again</button>
 <form id="firstProfile" hidden aria-labelledby="setupTitle">
 <h2 id="setupTitle">Create your player profile</h2>
@@ -46,11 +46,24 @@
 <button>Save and continue</button>
 <output id="setupError" role="alert"></output>
 </form>
-<form id="login">
-<p>Already registered? Sign in to review invitations. New players can create an account with the invited email, confirm it, then sign in, choose a nickname and select <strong>Join campaign</strong>.</p>
+<section id="access" aria-label="Welcome">
+<button id="chooseLogin"><strong>Sign in</strong><span>Return to your journal</span></button>
+<button id="chooseSignup"><strong>Create account</strong><span>Get started as a new player</span></button>
+</section>
+<form id="login" hidden aria-labelledby="accessTitle">
+<h2 id="accessTitle">Sign in</h2>
+<p id="signupHelp" hidden>Use the email address your GM invited. After you confirm your email, sign in to choose a nickname and review your invitation.</p>
 <label>Email<input required type="email" autocomplete="username" id="email"></label>
 <label>Password<input required type="password" autocomplete="current-password" id="password"></label>
-<button>Sign in</button> <button value="signup">Create account</button> <button type="button" id="preview">Preview hub</button></form>
+<div id="signupFields" hidden>
+<p id="passwordHelp">Use at least 8 characters.</p>
+<label>Confirm password<input disabled required type="password" autocomplete="new-password" id="confirmPassword"></label>
+</div>
+<label><input type="checkbox" id="showPassword"> Show password</label>
+<output id="accessStatus" role="alert"></output>
+<button id="accessSubmit">Sign in</button>
+<button type="button" id="accessBack">Back</button>
+</form>
 <section hidden id="room"><div class="bar"><nav id="chapters"></nav>
 <label>Campaign<select id="campaign"></select></label></div><div class="layout"><aside><small>CHAPTER RECORDS</small><nav id="labels"></nav></aside><main><div class="bar"><h2 id="heading"></h2><button id="refresh">Refresh</button></div><div id="feed"></div>
 <div id="management" hidden><button id="renameChapter">Rename chapter</button> <button id="deleteChapter" style="color:#ffb9b9">Delete chapter</button></div>
@@ -93,4 +106,4 @@
 <label id="privateLabel"><input type="checkbox" id="private"> GM only</label>
 <output id="problem"></output><button id="save">Post entry</button> <button type="button" id="cancel">Cancel</button></form></dialog>
 </main></div></section>
-<script src="supabase.js"></script><script src="archive.js?v=lost1"></script><script src="diary.js?v=invites1"></script></html>
+<script src="supabase.js"></script><script src="archive.js?v=lost1"></script><script src="diary.js?v=welcome2"></script></html>
