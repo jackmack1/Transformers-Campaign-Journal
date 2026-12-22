@@ -26,7 +26,9 @@ function startSync(){
   }
   pending=null;
   for(const event of ['INSERT','UPDATE']){
-    current.on('postgres_changes',{event,schema:'public',table:'diary_chapter_changes',filter:'campaign=eq.'+campaign},changed);
+    current.on('postgres_changes',{event,schema:'public',table:'diary_chapter_changes',filter:'campaign=eq.'+campaign},()=>{
+      if(channel===current){changed();loadBanner(campaign)}
+    });
     current.on('postgres_changes',{event,schema:'public',table:'diary_entries',filter:'campaign=eq.'+campaign},changed);
   }
   current.subscribe(status=>{
@@ -89,7 +91,7 @@ $('login').onsubmit = async event => {
       $('master').hidden=!token||!rows.some(row=>row.user_id===user);
     }).catch(report);
     $('campaign').replaceChildren(...memberships.map(m=>new Option(m.campaign+' · '+m.role,m.campaign)));
-    if (!memberships.length) return report(Error('No campaign assigned. Give your GM your account ID '+session.user.id));
+    if (!memberships.length) return report(Error('No campaigns yet. Ask your GM to invite '+session.user.email+', then sign out and sign back in.'));
     switchCampaign();
   } catch(error) { report(error); }
   finally { $('login').inert = false; }
@@ -164,13 +166,24 @@ $('graphic').onchange=async()=>{
   createButton.disabled=true;
   $('resetGraphic').hidden=false;
   $('graphicHint').textContent='Preparing preview…';
+  try{
+    const result=await prepareGraphic(file);
+    if(version!==selectionVersion)return;
+    graphic=result;
+    paintBanner('graphicPreview',graphic);
+    $('graphicHint').textContent='Preview ready. The header crops to fit each screen.';
+    createButton.disabled=false;
+  }catch{
+    if(version===selectionVersion)$('graphicHint').textContent='Could not prepare this image. Choose a smaller JPG, PNG or WebP, or use the default starmap.';
+  }
+};
+async function prepareGraphic(file){
   const src=URL.createObjectURL(file);
   try{
     if(file.size>20*1024*1024 || !['image/png','image/jpeg','image/webp'].includes(file.type))throw Error();
     const image=new Image();
     image.src=src;
     await image.decode();
-    if(version!==selectionVersion)return;
     const scale=Math.min(1,1920/image.naturalWidth,1440/image.naturalHeight);
     const canvas=document.createElement('canvas');
     canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));
@@ -181,15 +194,61 @@ $('graphic').onchange=async()=>{
     context.drawImage(image,0,0,canvas.width,canvas.height);
     for(const quality of [.9,.78,.62,.45]){
       const data=canvas.toDataURL('image/jpeg',quality);
-      if(data.length<=1500000 && data.startsWith('data:image/jpeg;base64,/9j/')){graphic=data;break}
+      if(data.length<=1500000 && data.startsWith('data:image/jpeg;base64,/9j/'))return data;
     }
-    if(!graphic)throw Error();
-    paintBanner('graphicPreview',graphic);
-    $('graphicHint').textContent='Preview ready. The header crops to fit each screen.';
-    createButton.disabled=false;
-  }catch{
-    if(version===selectionVersion)$('graphicHint').textContent='Could not prepare this image. Choose a smaller JPG, PNG or WebP, or use the default starmap.';
+    throw Error();
   }finally{URL.revokeObjectURL(src)}
+}
+let draftBanner, draftVersion=0;
+$('feed').before($('gmTools'));
+$('editBanner').onclick=()=>{
+  draftVersion++;
+  $('bannerForm').reset();
+  $('bannerName').textContent=$('campaign').value;
+  $('bannerPreview').style.backgroundImage=$('campaignHero').style.backgroundImage;
+  $('bannerStatus').textContent='The saved graphic appears for everyone in this campaign.';
+  $('saveBanner').disabled=true;
+  $('bannerDialog').showModal();
+};
+$('cancelBanner').onclick=()=>$('bannerDialog').close();
+$('defaultBanner').onclick=()=>{
+  draftVersion++;
+  draftBanner=null;
+  $('bannerFile').value='';
+  paintBanner('bannerPreview',null);
+  $('bannerStatus').textContent='Save to restore the default starmap.';
+  $('saveBanner').disabled=false;
+};
+$('bannerFile').onchange=async()=>{
+  const file=$('bannerFile').files[0];
+  if(!file)return;
+  const version=++draftVersion;
+  $('saveBanner').disabled=true;
+  $('bannerStatus').textContent='Preparing preview…';
+  try{
+    const data=await prepareGraphic(file);
+    if(version!==draftVersion)return;
+    draftBanner=data;
+    paintBanner('bannerPreview',data);
+    $('bannerStatus').textContent='Preview ready. The image crops to fit each screen.';
+    $('saveBanner').disabled=false;
+  }catch{
+    if(version===draftVersion)$('bannerStatus').textContent='Choose a smaller JPG, PNG or WebP, or use the default starmap.';
+  }
+};
+$('bannerDialog').oncancel=e=>{if($('bannerForm').inert)e.preventDefault()};
+$('bannerForm').onsubmit=async e=>{
+  e.preventDefault();
+  if($('saveBanner').disabled)return;
+  const campaign=$('bannerName').textContent;
+  $('bannerForm').inert=true;
+  try{
+    await request('/rest/v1/rpc/update_diary_banner',{target_campaign:campaign,banner:draftBanner});
+    bannerVersion++;
+    paintBanner('campaignHero',draftBanner);
+    $('bannerDialog').close();
+  }catch(error){$('bannerStatus').textContent=error.message}
+  finally{$('bannerForm').inert=false}
 };
 $('createCampaign').onsubmit=async event=>{
   event.preventDefault();
@@ -240,7 +299,7 @@ function switchCampaign() {
   $('title').textContent=member.campaign;
   loadBanner(member.campaign);
   $('role').textContent=member.role==='gm'?'GAME MASTER':member.role.toUpperCase();
-  $('invites').hidden = member.role !== 'gm';
+  $('invites').open=false;
   $('invite').reset();
   $('pending').replaceChildren();
   $('inviteStatus').textContent = '';
@@ -524,6 +583,8 @@ function draw(){
   if(selected&&!chapters.includes(selected))overview=true;
   if(!chapters.includes(selected)) selected=chapters[0]||'';
   management.hidden=!gm||overview||!selected;
+  $('gmTools').hidden=!gm||!overview;
+  if(!overview)$('invites').open=false;
   const parent=element('button','Campaign');
   parent.setAttribute('aria-pressed',overview);
   parent.onclick=()=>{overview=true;draw()};

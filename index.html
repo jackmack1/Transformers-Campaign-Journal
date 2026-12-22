@@ -25,7 +25,9 @@
 </dialog>
 <div class="hero" id="campaignHero"><small id="role">CAMPAIGN ARCHIVE</small><h1 id="title">Legacy of the Primes</h1></div>
 <output id="message">Sign in with your campaign account.</output>
-<form id="login"><label>Email<input required type="email" autocomplete="username" id="email"></label>
+<form id="login">
+<p>First visit? Enter the email your GM invited, choose a password and select <strong>Create account</strong>. Confirm your email, then return here to sign in.</p>
+<label>Email<input required type="email" autocomplete="username" id="email"></label>
 <label>Password<input required type="password" autocomplete="current-password" id="password"></label>
 <button>Sign in</button> <button value="signup">Create account</button> <button type="button" id="preview">Preview hub</button></form>
 <section hidden id="room"><div class="bar"><nav id="chapters"></nav>
@@ -37,12 +39,24 @@
 <output id="actionError"></output>
 <button id="applyAction"></button> <button type="button" id="dismiss">Cancel</button>
 </form></dialog>
-<details hidden id="invites"><summary>Invite players</summary>
+<div id="gmTools" hidden>
+<button id="editBanner">Update dashboard graphic</button>
+<details id="invites"><summary>Invite players</summary>
 <form id="invite"><label>Player email<input required type="email" maxlength="320" id="recipient"></label>
 <button>Authorize player</button>
 <p>Pending invitations expire in 14 days. Send the link yourself. Players must confirm the invited email and sign in.</p>
 <button type="button" id="copy">Copy invitation</button>
 <output id="inviteStatus"></output><div id="pending"></div></form></details>
+</div>
+<dialog id="bannerDialog" aria-labelledby="bannerHeading"><form id="bannerForm">
+<h2 id="bannerHeading">Update dashboard graphic</h2>
+<div class="hero" id="bannerPreview" style="padding:28px 16px;overflow-wrap:anywhere"><strong id="bannerName"></strong></div>
+<label>Choose a wide JPG, PNG or WebP up to 20 MB<input id="bannerFile" type="file" accept="image/jpeg,image/png,image/webp"></label>
+<output id="bannerStatus"></output>
+<button id="saveBanner" disabled>Save graphic</button>
+<button type="button" id="defaultBanner">Use default starmap</button>
+<button type="button" id="cancelBanner">Cancel</button>
+</form></dialog>
 <dialog id="editor"><form id="post" hidden><h2 id="editorTitle"></h2>
 <label>Chapter<input id="chapter" maxlength="160" required></label>
 <label>Player name<input id="player" maxlength="48" required placeholder="Name shown beside your entries"></label>
@@ -51,4 +65,4 @@
 <label id="privateLabel"><input type="checkbox" id="private"> GM only</label>
 <output id="problem"></output><button id="save">Post entry</button> <button type="button" id="cancel">Cancel</button></form></dialog>
 </main></div></section>
-<script src="supabase.js"></script><script src="archive.js?v=lost1"></script><script src="diary.js?v=banner1"></script></html>
+<script src="supabase.js"></script><script src="archive.js?v=lost1"></script><script src="diary.js?v=dashboard2"></script></html>
