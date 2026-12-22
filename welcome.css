@@ -13,3 +13,14 @@ body:has(.welcome) output:empty{display:none}
 #leaveTitle{overflow-wrap:anywhere}
 #leaveNow,#joined .leave{color:#ffb9b9;border-color:#914960}
 #profilePage output:empty{display:none}
+.welcome:has(+ #inbox:not([hidden])){display:none}
+#offers article{padding:0;overflow:hidden;border:1px solid #4278ae}
+#offers .hero{border:0;border-bottom:2px solid #52cdff;clip-path:none;text-shadow:0 2px 6px #020b1b}
+#offers .hero small{letter-spacing:.18em;color:#97eaff;font-weight:700}
+#offers h3{font-size:clamp(26px,4vw,48px);line-height:1.1;color:white;max-width:20ch}
+.offerDetails{display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding:20px}
+.offerDetails div{flex:1 1 220px;min-width:0}
+.offerDetails small{display:block;margin-top:6px;color:#b5cce4}
+.offerDetails button:first-of-type{background:#84e6ff;color:#03142c;font-weight:bold}
+.offerDetails button:first-of-type:hover{background:#c2f4ff}
+@media(max-width:540px){.offerDetails div{flex-basis:100%}.offerDetails button{flex:auto}}

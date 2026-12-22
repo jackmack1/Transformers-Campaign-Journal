@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Transformers Campaign Journal</title>
-<link rel="stylesheet" href="hub.css"><link rel="stylesheet" href="welcome.css">
+<link rel="stylesheet" href="hub.css"><link rel="stylesheet" href="welcome.css?v=invites1">
 <header><b>◈ &nbsp; TRANSFORMERS</b><span>CAMPAIGN JOURNAL</span><button id="profileButton" hidden>My profile</button><button id="master" hidden>Master console</button><button id="logout" hidden>Sign out</button></header>
 <dialog id="profilePage" aria-labelledby="profileHeading">
 <div class="bar"><h2 id="profileHeading">My profile</h2><button id="profileClose">Close</button></div>
@@ -20,7 +20,7 @@
 <label>New campaign name<input id="newCampaign" required maxlength="100" placeholder="Campaign title"></label>
 <label>Campaign graphic (optional)<input type="file" id="graphic" accept="image/jpeg,image/png,image/webp"></label>
 <div id="graphicPreview" class="hero" style="padding:24px 16px;aspect-ratio:4/1;display:flex;align-items:center;overflow-wrap:anywhere"><strong id="graphicTitle">Campaign title</strong></div>
-<output id="graphicHint">Choose a wide JPG, PNG or WebP up to 20 MB. The header crops to fit each screen.</output>
+<output id="graphicHint">Choose a wide JPG, PNG or WebP up to 20 MB for invitations and the campaign dashboard.</output>
 <button>Create campaign</button>
 <button type="button" id="resetGraphic" hidden>Use default starmap</button>
 </form>
@@ -93,4 +93,4 @@
 <label id="privateLabel"><input type="checkbox" id="private"> GM only</label>
 <output id="problem"></output><button id="save">Post entry</button> <button type="button" id="cancel">Cancel</button></form></dialog>
 </main></div></section>
-<script src="supabase.js"></script><script src="archive.js?v=lost1"></script><script src="diary.js?v=profile2"></script></html>
+<script src="supabase.js"></script><script src="archive.js?v=lost1"></script><script src="diary.js?v=invites1"></script></html>

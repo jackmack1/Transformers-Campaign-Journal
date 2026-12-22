@@ -76,6 +76,7 @@ $('login').onsubmit = async event => {
         $('profileButton').hidden=true;
         clearInterval(inboxTimer);
         $('inbox').hidden=true;
+        $('offers').replaceChildren();
         $('crew').hidden=true;
         $('crewList').replaceChildren();
         bannerVersion++;
@@ -194,6 +195,7 @@ $('nicknameForm').onsubmit=async event=>{
   $('nicknameForm').inert=true;
   try{
     await saveNickname($('nickname').value);
+    for(const label of $('offers').querySelectorAll('.offerDetails strong'))label.textContent='Join as '+nickname;
     $('profileStatus').textContent='Nickname saved.';
     if(memberships.length)await refresh();
   }catch(error){$('profileStatus').textContent=error.message}
@@ -249,10 +251,22 @@ async function checkOffers(){
     if(!token||responding||lastOffers===JSON.stringify(rows))return;
     lastOffers=JSON.stringify(rows);
     $('inbox').hidden=!rows.length;
-    if(!memberships.length)$('message').textContent=rows.length?'Choose whether to join each campaign.':'No campaigns yet. Ask your GM to invite your sign-in email. Invitations appear here automatically.';
+    if(!memberships.length)$('message').textContent=rows.length?'':'No campaigns yet. Ask your GM to invite your sign-in email. Invitations appear here automatically.';
     $('offers').replaceChildren(...rows.map(row=>{
       const card=element('article','');
-      card.append(element('h3',row.title),element('p','You’re invited to join as a player. Expires '+new Date(row.expiry).toLocaleDateString()+'.'));
+      const cover=element('div','');
+      cover.className='hero';
+      cover.append(element('small','PLAYER INVITATION'),element('h3',row.title));
+      const details=element('div','');
+      details.className='offerDetails';
+      const info=element('div','');
+      info.append(element('strong','Join as '+nickname),element('small','Expires '+new Date(row.expiry).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'})));
+      details.append(info);
+      card.append(cover,details);
+      // Load artwork once per rendered invitation, outside the 15-second inbox poll.
+      request('/rest/v1/rpc/diary_invite_banner',{target_invite:row.invite_id})
+        .then(data=>{if(cover.isConnected && data)paintBanner(cover,data)})
+        .catch(()=>{}); // The standard starmap stays visible if artwork is unavailable.
       for(const accept of [true,false]){
         const button=element('button',accept?'Join campaign':'Decline');
         button.onclick=async()=>{
@@ -270,7 +284,7 @@ async function checkOffers(){
             checkOffers();
           }
         };
-        card.append(button,' ');
+        details.append(button);
       }
       return card;
     }));
@@ -318,7 +332,8 @@ let graphic=null, selectionVersion=0, bannerVersion=0;
 const graphicHint=$('graphicHint').textContent;
 const createButton=$('createCampaign').querySelector('button:not([type=button])');
 function paintBanner(id,data){
-  $(id).style.backgroundImage=data ? 'linear-gradient(90deg,#031023f5,#07162aac 34%,transparent 74%),url("'+data+'")' : '';
+  const target=typeof id==='string'?$(id):id;
+  target.style.backgroundImage=data ? 'linear-gradient(90deg,#031023f5,#07162aac 34%,transparent 74%),url("'+data+'")' : '';
 }
 async function loadBanner(campaign){
   const version=++bannerVersion;
@@ -420,7 +435,7 @@ $('editBanner').onclick=()=>{
   $('bannerForm').reset();
   $('bannerName').textContent=$('campaign').value;
   $('bannerPreview').style.backgroundImage=$('campaignHero').style.backgroundImage;
-  $('bannerStatus').textContent='The saved graphic appears for everyone in this campaign.';
+  $('bannerStatus').textContent='Players see this graphic on invitations and the campaign dashboard.';
   $('saveBanner').disabled=true;
   $('bannerDialog').showModal();
 };
