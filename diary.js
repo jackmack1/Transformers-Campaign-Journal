@@ -1,5 +1,6 @@
 'use strict';
 const url = 'https://oyetsxrhugywjcfqjbit.supabase.co';
+const journalUrl = 'https://jackmack1.github.io/Transformers-Campaign-Journal/';
 const apikey = 'sb_publishable_oeTAIwPxUwkZQ-Ygyay5Ig_h_441x_H';
 const $ = id => document.getElementById(id);
 let token, memberships, generation = 0;
@@ -76,6 +77,17 @@ function showAccess(signup){
 }
 $('chooseLogin').onclick=()=>showAccess(false);
 $('chooseSignup').onclick=()=>showAccess(true);
+// Keep the existing password sign-in flow. Never retain email link credentials.
+{
+  const callback=new URLSearchParams(location.hash.slice(1));
+  if(callback.has('access_token')||callback.has('error')){
+    history.replaceState(null,'',location.pathname+location.search);
+    showAccess(false);
+    $('accessStatus').textContent=callback.has('error')
+      ? 'This link is invalid or expired. Try signing in or use your latest confirmation email.'
+      : 'Sign in to continue to your campaign journal.';
+  }
+}
 $('accessBack').onclick=()=>{
   clearPasswords();
   $('login').hidden=true;
@@ -96,7 +108,7 @@ $('login').onsubmit = async event => {
   $('accessStatus').textContent=signup?'Creating account…':'Signing in…';
   $('login').inert = true;
   try {
-    const session = await request('/auth/v1/' + (signup ? 'signup':'token?grant_type=password'),
+    const session = await request('/auth/v1/' + (signup ? 'signup?redirect_to='+encodeURIComponent(journalUrl):'token?grant_type=password'),
       {email:$('email').value.trim(),password:$('password').value});
     clearPasswords();
     if (!session.access_token){
