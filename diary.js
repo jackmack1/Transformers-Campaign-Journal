@@ -69,6 +69,8 @@ $('login').onsubmit = async event => {
     client.auth.onAuthStateChange((event,next)=>{
       if(next) token=next.access_token;
       if(event==='SIGNED_OUT'){
+        $('crew').hidden=true;
+        $('crewList').replaceChildren();
         bannerVersion++;
         paintBanner('campaignHero',null);
         $('master').hidden=true;
@@ -200,7 +202,35 @@ async function prepareGraphic(file){
   }finally{URL.revokeObjectURL(src)}
 }
 let draftBanner, draftVersion=0;
-$('feed').before($('gmTools'));
+$('feed').before($('crew'),$('gmTools'));
+let ownName='';
+function renderCrew(members){
+  const list=$('crewList');
+  $('crewTitle').textContent='Campaign roster · '+members.length;
+  ownName=members.find(m=>m.is_me)?.player_name||'';
+  list.replaceChildren(...members.map(member=>{
+    const entry=element('div','');
+    entry.append(element('strong',member.player_name+(member.is_me?' (you)':'')),
+      document.createElement('br'),element('small',({gm:'Game Master',player:'Player',observer:'Observer'})[member.member_role]));
+    return entry;
+  }));
+}
+$('nameForm').onsubmit=async event=>{
+  event.preventDefault();
+  const campaign=$('campaign').value;
+  const name=$('rosterName').value.trim();
+  if(!name||name.includes('@'))return $('nameStatus').textContent='Use a display name without an email address.';
+  $('nameForm').inert=true;
+  try{
+    const members=await request('/rest/v1/rpc/campaign_roster',{target_campaign:campaign,my_name:name});
+    if(campaign!==$('campaign').value||!token)return;
+    renderCrew(members);
+    $('nameEditor').open=false;
+    $('nameStatus').textContent='';
+    refresh();
+  }catch(error){$('nameStatus').textContent=error.message}
+  finally{$('nameForm').inert=false}
+};
 $('editBanner').onclick=()=>{
   draftVersion++;
   $('bannerForm').reset();
@@ -293,6 +323,12 @@ $('grant').onclick=async()=>{
   finally{panel.inert=false}
 };
 function switchCampaign() {
+  ownName='';
+  $('nameEditor').open=false;
+  $('nameForm').reset();
+  $('nameStatus').textContent='';
+  $('crewTitle').textContent='Campaign roster';
+  $('crewList').textContent='Loading members…';
   entries=[]; selected=''; category=0; overview=true; $('post').reset();
   $('feed').replaceChildren();
   const member = memberships[$('campaign').selectedIndex];
@@ -316,6 +352,13 @@ async function refresh() {
   if (!campaign) return;
   const current = ++generation;
   try {
+    const members=await request('/rest/v1/rpc/campaign_roster',{target_campaign:campaign}).catch(()=>null);
+    if(generation!==current)return;
+    if(members)renderCrew(members);
+    else{
+      $('crewTitle').textContent='Campaign roster';
+      $('crewList').textContent='Roster unavailable. Select Refresh to retry.';
+    }
     const rows=[];
     for(;;){
       const page=await request('/rest/v1/diary_entries?campaign=eq.'+encodeURIComponent(campaign)+'&order=created_at.desc,id.desc&limit=100&offset='+rows.length);
@@ -425,7 +468,7 @@ function compose(row){
   $('chapter').readOnly=true;
   $('player').readOnly=!!row;
   try{playerName=localStorage.getItem('player-'+user)||playerName}catch{}
-  $('player').value=row?(row.display_name||'Original author'):playerName;
+  $('player').value=row?(row.display_name||'Original author'):(ownName&&!/^Member [a-f0-9]{6}$/.test(ownName)?ownName:playerName);
   $('private').checked=!!row?.gm_only;
   $('private').disabled=!!row;
   $('body').value=row?.body||'';
@@ -584,6 +627,7 @@ function draw(){
   if(!chapters.includes(selected)) selected=chapters[0]||'';
   management.hidden=!gm||overview||!selected;
   $('gmTools').hidden=!gm||!overview;
+  $('crew').hidden=!overview;
   if(!overview)$('invites').open=false;
   const parent=element('button','Campaign');
   parent.setAttribute('aria-pressed',overview);
@@ -651,6 +695,8 @@ $('preview').onclick=()=>{
   $('logout').onclick=()=>{history.replaceState(null,'',location.pathname);location.reload()};
   $('message').textContent='Preview · Changes last until you reload';
   demo=true;user='sample';playerName='Scout';
+  $('nameEditor').hidden=true;
+  renderCrew([{player_name:'Beacon',member_role:'gm'},{player_name:'Scout',member_role:'player',is_me:true}]);
   $('privateLabel').hidden=true;
   add.hidden=$('post').hidden=false;
   $('role').textContent='COMMAND DECK';

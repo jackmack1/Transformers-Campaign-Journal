@@ -39,6 +39,13 @@
 <output id="actionError"></output>
 <button id="applyAction"></button> <button type="button" id="dismiss">Cancel</button>
 </form></dialog>
+<article id="crew" hidden>
+<h3 id="crewTitle">Campaign roster</h3>
+<div id="crewList" style="display:flex;flex-wrap:wrap;gap:12px 28px"></div>
+<details id="nameEditor"><summary>Set my display name</summary>
+<form id="nameForm"><label>Name in this campaign<input id="rosterName" required maxlength="48" autocomplete="nickname"></label>
+<button>Save name</button><output id="nameStatus"></output></form></details>
+</article>
 <div id="gmTools" hidden>
 <button id="editBanner">Update dashboard graphic</button>
 <details id="invites"><summary>Invite players</summary>
@@ -65,4 +72,4 @@
 <label id="privateLabel"><input type="checkbox" id="private"> GM only</label>
 <output id="problem"></output><button id="save">Post entry</button> <button type="button" id="cancel">Cancel</button></form></dialog>
 </main></div></section>
-<script src="supabase.js"></script><script src="archive.js?v=lost1"></script><script src="diary.js?v=dashboard2"></script></html>
+<script src="supabase.js"></script><script src="archive.js?v=lost1"></script><script src="diary.js?v=roster1"></script></html>
