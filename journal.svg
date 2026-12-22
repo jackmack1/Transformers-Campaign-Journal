@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 260" fill="none">
+<defs>
+ <radialGradient id="halo"><stop stop-color="#147cff" stop-opacity=".8"/><stop offset="1" stop-color="#0a4dd3" stop-opacity="0"/></radialGradient>
+ <linearGradient id="glass" x2=".3" y2="1"><stop stop-color="#3dbfff" stop-opacity=".55"/><stop offset="1" stop-color="#00184c" stop-opacity=".95"/></linearGradient>
+ <filter id="glow" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="4"/></filter>
+ <pattern id="sky" width="147" height="91" patternUnits="userSpaceOnUse"><path stroke="#3899f8" opacity=".12" d="M0 0H147V91"/><path stroke="#acdfff" stroke-linecap="round" d="M34 12h.5M110 74h.7M7 58h.1M90 22h.1M48 80h.1"/></pattern>
+ <g id="page" stroke-linejoin="round">
+  <path d="M0 53Q37 27 108 33L108-48Q41-57 0-27Z" fill="url(#glass)" stroke="#b9faff" stroke-width="2"/>
+  <path d="M0 62Q42 35 117 42V-39H112M1 69Q36 48 124 49V-32H118" stroke="#68cfff" stroke-width="1.6"/>
+  <path d="M13-18Q43-38 95-35M13-10Q43-30 95-27M13 24Q43 4 95 7M13 32Q43 12 95 15" stroke="#62cfff"/>
+  <path d="M20 9L45-9 67-3 86-15" stroke="#9ceaff"/>
+  <g fill="white"><circle cx="20" cy="9" r="2"/><circle cx="45" cy="-9" r="2"/><circle cx="67" cy="-3" r="2"/><circle cx="86" cy="-15" r="2"/></g>
+ </g>
+ <g id="book"><use href="#page"/><use href="#page" transform="scale(-1 1)"/></g>
+</defs>
+<ellipse cx="365" cy="138" rx="340" ry="185" fill="url(#halo)"/>
+<path fill="url(#sky)" d="M0 0H680V260H0Z"/>
+<g transform="translate(360 132)">
+ <g stroke="#48bfff" opacity=".58">
+  <circle r="115" stroke-dasharray="1 6" stroke-width="5"/><circle r="106" stroke-dasharray="89 18 31 13"/>
+  <ellipse rx="282" ry="72" transform="rotate(-12)"/><ellipse rx="244" ry="87" transform="rotate(17)"/>
+  <path d="M-320 0H320M0-132V132M-255-77L-176-44-139-71-58-87 0-70 81-92 162-67 238-81"/>
+ </g>
+ <g fill="#cffbff"><circle cx="-176" cy="-44" r="3"/><circle cx="-139" cy="-71" r="2"/><circle cx="81" cy="-92" r="3"/><circle cx="162" cy="-67" r="3"/><circle cx="238" cy="-81" r="2"/></g>
+ <use href="#book" filter="url(#glow)"/><use href="#book"/>
+ <path d="M0-91L5-71 21-66 5-62 0-43-5-62-21-66-5-71Z" fill="#e5ffff"/>
+</g></svg>

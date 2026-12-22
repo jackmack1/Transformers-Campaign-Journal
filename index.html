@@ -1,8 +1,19 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Shared campaign diary</title>
-<link rel="stylesheet" href="hub.css">
-<header><b>◈ &nbsp; TRANSFORMERS</b><span>CAMPAIGN JOURNAL</span><button id="master" hidden>Master console</button><button id="logout" hidden>Sign out</button></header>
+<title>Transformers Campaign Journal</title>
+<link rel="stylesheet" href="hub.css"><link rel="stylesheet" href="welcome.css">
+<header><b>◈ &nbsp; TRANSFORMERS</b><span>CAMPAIGN JOURNAL</span><button id="profileButton" hidden>My profile</button><button id="master" hidden>Master console</button><button id="logout" hidden>Sign out</button></header>
+<dialog id="profilePage" aria-labelledby="profileHeading">
+<div class="bar"><h2 id="profileHeading">My profile</h2><button id="profileClose">Close</button></div>
+<form id="nicknameForm"><label>Default nickname<input id="nickname" autocomplete="nickname" maxlength="48" required placeholder="Your player name"></label>
+<p>Shown on rosters and suggested for new entries unless you choose a name for that campaign.</p>
+<button>Save nickname</button></form>
+<output id="profileStatus"></output>
+<h3>My campaigns</h3><div id="joined"></div>
+</dialog>
+<dialog id="leaveDialog" aria-labelledby="leaveTitle"><h2 id="leaveTitle"></h2>
+<p>Your entries stay in the journal. You’ll lose access and need a new invitation to return.</p>
+<button id="stay">Cancel</button> <button id="leaveNow">Leave campaign</button></dialog>
 <dialog id="consolePanel" aria-labelledby="consoleTitle">
 <div class="bar"><h2 id="consoleTitle">Master console</h2><button id="closeConsole">Close</button></div>
 <form id="createCampaign">
@@ -23,7 +34,7 @@
 </form>
 <output id="consoleStatus"></output>
 </dialog>
-<div class="hero" id="campaignHero"><small id="role">CAMPAIGN ARCHIVE</small><h1 id="title">Legacy of the Primes</h1></div>
+<div class="hero welcome" id="campaignHero"><small id="role">TRANSFORMERS</small><h1 id="title">Campaign Journal</h1></div>
 <section id="inbox" hidden><h2>Campaign invitations</h2><div id="offers"></div></section>
 <output id="inviteNotice"></output>
 <output id="message">Sign in with your campaign account.</output>
@@ -46,7 +57,7 @@
 <div id="crewList" style="display:flex;flex-wrap:wrap;gap:12px 28px"></div>
 <details id="nameEditor"><summary>Set my display name</summary>
 <form id="nameForm"><label>Name in this campaign<input id="rosterName" required maxlength="48" autocomplete="nickname"></label>
-<button>Save name</button><output id="nameStatus"></output></form></details>
+<button>Save name</button> <button type="button" id="useDefault">Use profile nickname</button><output id="nameStatus"></output></form></details>
 </article>
 <div id="gmTools" hidden>
 <button id="editBanner">Update dashboard graphic</button>
@@ -74,4 +85,4 @@
 <label id="privateLabel"><input type="checkbox" id="private"> GM only</label>
 <output id="problem"></output><button id="save">Post entry</button> <button type="button" id="cancel">Cancel</button></form></dialog>
 </main></div></section>
-<script src="supabase.js"></script><script src="archive.js?v=lost1"></script><script src="diary.js?v=invite2"></script></html>
+<script src="supabase.js"></script><script src="archive.js?v=lost1"></script><script src="diary.js?v=profile1"></script></html>

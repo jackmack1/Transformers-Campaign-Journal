@@ -1,0 +1,15 @@
+body:has(.welcome) header b,body:has(.welcome) header span{display:none}
+body:has(.welcome) header{min-height:0;padding:10px 0}
+.welcome{padding:clamp(28px,4vw,58px) 5%;background: url(journal.svg) right center/52% auto no-repeat,linear-gradient(105deg,#061329,#0b2c58 62%,#03132c)}
+.welcome h1{max-width:none;font-size:clamp(30px,4.3vw,58px);letter-spacing:-.035em;margin:4px 0}
+.welcome small{letter-spacing:.28em;font-weight:700;color:#91e7ff}
+body:has(.welcome) output:empty{display:none}
+@media(max-width:680px){.welcome h1{max-width:10ch}.welcome small{font-size:11px;letter-spacing:.17em}}
+#profilePage,#leaveDialog{padding:22px;width:min(94vw,620px)}
+#profilePage form{padding:0}
+#joined article{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:14px 0;border:0;border-top:1px solid #315577;margin:0}
+#joined article div{flex:1;min-width:120px;overflow-wrap:anywhere}
+#joined small{display:block}
+#leaveTitle{overflow-wrap:anywhere}
+#leaveNow,#joined .leave{color:#ffb9b9;border-color:#914960}
+#profilePage output:empty{display:none}

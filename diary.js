@@ -69,12 +69,18 @@ $('login').onsubmit = async event => {
     client.auth.onAuthStateChange((event,next)=>{
       if(next) token=next.access_token;
       if(event==='SIGNED_OUT'){
+        $('leaveDialog').close();
+        $('profilePage').close();
+        $('profileButton').hidden=true;
         clearInterval(inboxTimer);
         $('inbox').hidden=true;
         $('crew').hidden=true;
         $('crewList').replaceChildren();
         bannerVersion++;
         paintBanner('campaignHero',null);
+        $('campaignHero').classList.add('welcome');
+        $('title').textContent='Campaign Journal';
+        $('role').textContent='TRANSFORMERS';
         $('master').hidden=true;
         $('consolePanel').close();
         stopSync();
@@ -89,8 +95,8 @@ $('login').onsubmit = async event => {
     user=session.user.id;
     $('login').hidden = true;
     $('logout').hidden=false;
-    $('title').textContent='Campaign journal';
     await loadMemberships();
+    $('profileButton').hidden=false;
     await checkOffers();
     inboxTimer=setInterval(()=>{if(!document.hidden)checkOffers()},15000);
     request('/rest/v1/diary_masters?select=user_id').then(rows=>{
@@ -100,6 +106,91 @@ $('login').onsubmit = async event => {
   finally { $('login').inert = false; }
 };
 let inboxTimer, checking=false, responding=false, lastOffers='';
+let nickname='',leaving='';
+function profileList(){
+  const joined=$('joined');
+  joined.replaceChildren();
+  if(!memberships.length)joined.append(element('p','No campaigns joined yet. Invitations appear on the welcome screen.'));
+  for(const member of memberships){
+    const row=element('article','');
+    const info=element('div',member.campaign);
+    info.append(element('small',({gm:'Game Master',player:'Player',observer:'Observer'})[member.role]));
+    const open=element('button','Open');
+    open.onclick=()=>{
+      $('campaign').value=member.campaign;
+      switchCampaign();
+      $('profilePage').close();
+    };
+    const leave=element('button','Leave');
+    leave.className='leave';
+    leave.onclick=()=>{
+      leaving=member.campaign;
+      $('leaveTitle').textContent='Leave “'+leaving+'”?';
+      $('leaveDialog').showModal();
+      $('stay').focus();
+    };
+    row.append(info,open,leave);
+    joined.append(row);
+  }
+}
+$('profileClose').onclick=()=>$('profilePage').close();
+$('profileButton').onclick=async()=>{
+  $('profileStatus').textContent='';
+  $('nickname').value=nickname;
+  profileList();
+  $('profilePage').showModal();
+  $('nicknameForm').inert=true;
+  try{
+    const [profile]=await request('/rest/v1/diary_profiles?select=nickname');
+    nickname=profile?.nickname||'';
+    $('nickname').value=nickname;
+  }catch(error){$('profileStatus').textContent=error.message}
+  finally{$('nicknameForm').inert=false}
+};
+$('nicknameForm').onsubmit=async event=>{
+  event.preventDefault();
+  const name=$('nickname').value.trim();
+  if(!name||name.includes('@'))return $('profileStatus').textContent='Choose a nickname without an email address.';
+  $('nicknameForm').inert=true;
+  try{
+    await request('/rest/v1/rpc/save_diary_nickname',{chosen_name:name});
+    nickname=name;
+    $('profileStatus').textContent='Nickname saved.';
+    if(memberships.length)await refresh();
+  }catch(error){$('profileStatus').textContent=error.message}
+  finally{$('nicknameForm').inert=false}
+};
+$('stay').onclick=()=>$('leaveDialog').close();
+$('leaveDialog').oncancel=e=>{if($('leaveDialog').inert)e.preventDefault()};
+$('leaveNow').onclick=async()=>{
+  const name=leaving;
+  const active=$('campaign').value;
+  $('leaveDialog').inert=true;
+  try{
+    await request('/rest/v1/rpc/leave_diary_campaign',{target_campaign:name});
+    memberships=memberships.filter(m=>m.campaign!==name);
+    $('campaign').replaceChildren(...memberships.map(m=>new Option(m.campaign+' · '+m.role,m.campaign)));
+    if(name!==active)$('campaign').value=active;
+    else if(memberships.length)switchCampaign();
+    else{
+      stopSync();bannerVersion++;
+      entries=[];gm=false;ownName='';
+      $('room').hidden=true;
+      $('feed').replaceChildren();
+      $('crewList').replaceChildren();
+      $('pending').replaceChildren();
+      paintBanner('campaignHero',null);
+      $('campaignHero').classList.add('welcome');
+      $('title').textContent='Campaign Journal';
+      $('role').textContent='TRANSFORMERS';
+      $('message').textContent='No campaigns joined. Invitations appear here automatically.';
+    }
+    profileList();
+    $('profileStatus').textContent='You left '+name+'.';
+    $('inviteNotice').textContent='';
+  }catch(error){$('profileStatus').textContent=error.message}
+  finally{$('leaveDialog').inert=false;$('leaveDialog').close()}
+};
 async function loadMemberships(preferred){
   memberships=await request('/rest/v1/diary_members?select=campaign,role&order=campaign');
   $('campaign').replaceChildren(...memberships.map(m=>new Option(m.campaign+' · '+m.role,m.campaign)));
@@ -265,11 +356,15 @@ function renderCrew(members){
     return entry;
   }));
 }
+$('useDefault').onclick=()=>saveRosterName('');
 $('nameForm').onsubmit=async event=>{
   event.preventDefault();
-  const campaign=$('campaign').value;
   const name=$('rosterName').value.trim();
   if(!name||name.includes('@'))return $('nameStatus').textContent='Use a display name without an email address.';
+  await saveRosterName(name);
+};
+async function saveRosterName(name){
+  const campaign=$('campaign').value;
   $('nameForm').inert=true;
   try{
     const members=await request('/rest/v1/rpc/campaign_roster',{target_campaign:campaign,my_name:name});
@@ -373,6 +468,7 @@ $('grant').onclick=async()=>{
   finally{panel.inert=false}
 };
 function switchCampaign() {
+  $('room').hidden=false;
   ownName='';
   $('nameEditor').open=false;
   $('nameForm').reset();
@@ -382,6 +478,7 @@ function switchCampaign() {
   entries=[]; selected=''; category=0; overview=true; $('post').reset();
   $('feed').replaceChildren();
   const member = memberships[$('campaign').selectedIndex];
+  $('campaignHero').classList.remove('welcome');
   $('title').textContent=member.campaign;
   loadBanner(member.campaign);
   $('role').textContent=member.role==='gm'?'GAME MASTER':member.role.toUpperCase();
