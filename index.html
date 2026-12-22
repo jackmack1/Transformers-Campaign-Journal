@@ -24,9 +24,11 @@
 <output id="consoleStatus"></output>
 </dialog>
 <div class="hero" id="campaignHero"><small id="role">CAMPAIGN ARCHIVE</small><h1 id="title">Legacy of the Primes</h1></div>
+<section id="inbox" hidden><h2>Campaign invitations</h2><div id="offers"></div></section>
+<output id="inviteNotice"></output>
 <output id="message">Sign in with your campaign account.</output>
 <form id="login">
-<p>First visit? Enter the email your GM invited, choose a password and select <strong>Create account</strong>. Confirm your email, then return here to sign in.</p>
+<p>Already registered? Sign in to review invitations. New players can create an account with the invited email, confirm it, then sign in and select <strong>Join campaign</strong>.</p>
 <label>Email<input required type="email" autocomplete="username" id="email"></label>
 <label>Password<input required type="password" autocomplete="current-password" id="password"></label>
 <button>Sign in</button> <button value="signup">Create account</button> <button type="button" id="preview">Preview hub</button></form>
@@ -50,8 +52,8 @@
 <button id="editBanner">Update dashboard graphic</button>
 <details id="invites"><summary>Invite players</summary>
 <form id="invite"><label>Player email<input required type="email" maxlength="320" id="recipient"></label>
-<button>Authorize player</button>
-<p>Pending invitations expire in 14 days. Send the link yourself. Players must confirm the invited email and sign in.</p>
+<button>Invite by email address</button>
+<p>Invitations appear in the journal for 14 days. Share the link with new players. No email is sent automatically.</p>
 <button type="button" id="copy">Copy invitation</button>
 <output id="inviteStatus"></output><div id="pending"></div></form></details>
 </div>
@@ -72,4 +74,4 @@
 <label id="privateLabel"><input type="checkbox" id="private"> GM only</label>
 <output id="problem"></output><button id="save">Post entry</button> <button type="button" id="cancel">Cancel</button></form></dialog>
 </main></div></section>
-<script src="supabase.js"></script><script src="archive.js?v=lost1"></script><script src="diary.js?v=roster1"></script></html>
+<script src="supabase.js"></script><script src="archive.js?v=lost1"></script><script src="diary.js?v=invite2"></script></html>

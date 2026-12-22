@@ -27,7 +27,7 @@ function startSync(){
   pending=null;
   for(const event of ['INSERT','UPDATE']){
     current.on('postgres_changes',{event,schema:'public',table:'diary_chapter_changes',filter:'campaign=eq.'+campaign},()=>{
-      if(channel===current){changed();loadBanner(campaign)}
+    if(channel===current){changed();loadBanner(campaign);if(gm && $('invites').open)listInvites().catch(report)}
     });
     current.on('postgres_changes',{event,schema:'public',table:'diary_entries',filter:'campaign=eq.'+campaign},changed);
   }
@@ -69,6 +69,8 @@ $('login').onsubmit = async event => {
     client.auth.onAuthStateChange((event,next)=>{
       if(next) token=next.access_token;
       if(event==='SIGNED_OUT'){
+        clearInterval(inboxTimer);
+        $('inbox').hidden=true;
         $('crew').hidden=true;
         $('crewList').replaceChildren();
         bannerVersion++;
@@ -86,18 +88,66 @@ $('login').onsubmit = async event => {
     token=login.data.session.access_token;
     user=session.user.id;
     $('login').hidden = true;
-    $('room').hidden = false; $('logout').hidden=false;
-    await request('/rest/v1/rpc/claim_diary_invites',{});
-    memberships = await request('/rest/v1/diary_members?select=campaign,role&order=campaign');
+    $('logout').hidden=false;
+    $('title').textContent='Campaign journal';
+    await loadMemberships();
+    await checkOffers();
+    inboxTimer=setInterval(()=>{if(!document.hidden)checkOffers()},15000);
     request('/rest/v1/diary_masters?select=user_id').then(rows=>{
       $('master').hidden=!token||!rows.some(row=>row.user_id===user);
     }).catch(report);
-    $('campaign').replaceChildren(...memberships.map(m=>new Option(m.campaign+' · '+m.role,m.campaign)));
-    if (!memberships.length) return report(Error('No campaigns yet. Ask your GM to invite '+session.user.email+', then sign out and sign back in.'));
-    switchCampaign();
   } catch(error) { report(error); }
   finally { $('login').inert = false; }
 };
+let inboxTimer, checking=false, responding=false, lastOffers='';
+async function loadMemberships(preferred){
+  memberships=await request('/rest/v1/diary_members?select=campaign,role&order=campaign');
+  $('campaign').replaceChildren(...memberships.map(m=>new Option(m.campaign+' · '+m.role,m.campaign)));
+  $('room').hidden=!memberships.length;
+  if(!memberships.length){
+    $('message').textContent='No campaigns yet. Ask your GM to invite your sign-in email. Invitations appear here automatically.';
+    return;
+  }
+  if(memberships.some(m=>m.campaign===preferred))$('campaign').value=preferred;
+  switchCampaign();
+}
+async function checkOffers(){
+  if(!token||checking||responding)return;
+  checking=true;
+  try{
+    const rows=await request('/rest/v1/rpc/diary_inbox',{});
+    if(!token||responding||lastOffers===JSON.stringify(rows))return;
+    lastOffers=JSON.stringify(rows);
+    $('inbox').hidden=!rows.length;
+    if(!memberships.length)$('message').textContent=rows.length?'Choose whether to join each campaign.':'No campaigns yet. Ask your GM to invite your sign-in email. Invitations appear here automatically.';
+    $('offers').replaceChildren(...rows.map(row=>{
+      const card=element('article','');
+      card.append(element('h3',row.title),element('p','You’re invited to join as a player. Expires '+new Date(row.expiry).toLocaleDateString()+'.'));
+      for(const accept of [true,false]){
+        const button=element('button',accept?'Join campaign':'Decline');
+        button.onclick=async()=>{
+          responding=true;
+          $('offers').inert=true;
+          try{
+            const title=await request('/rest/v1/rpc/respond_diary_invite',{invite_id:row.invite_id,accept_invite:accept});
+            $('inviteNotice').textContent=accept?'Joined '+title+'.':'Declined the invitation to '+title+'.';
+            if(accept)await loadMemberships(title);
+          }catch(error){$('inviteNotice').textContent=error.message}
+          finally{
+            responding=false;
+            $('offers').inert=false;
+            lastOffers='';
+            checkOffers();
+          }
+        };
+        card.append(button,' ');
+      }
+      return card;
+    }));
+  }catch(error){$('inviteNotice').textContent='Unable to check invitations. Retrying automatically.'}
+  finally{checking=false}
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkOffers()});
 const panel=$('consolePanel');
 const targetCampaign=$('targetCampaign');
 let reviewGrant;
@@ -405,6 +455,7 @@ $('post').onsubmit = async event => {
   finally{$('post').inert=false}
 };
 $('campaign').onchange = switchCampaign;
+$('invites').ontoggle=()=>{if(gm && $('invites').open)listInvites().catch(report)};
 async function listInvites() {
   const campaign = $('campaign').value;
   const path = '/rest/v1/diary_invites?campaign=eq.'+encodeURIComponent(campaign);
@@ -418,7 +469,7 @@ async function listInvites() {
     cancel.textContent='Revoke invitation';
     cancel.onclick=async()=>{
       try {
-        await request(path+'&email=eq.'+encodeURIComponent(row.email),undefined,'DELETE');
+        await request(path+'&invitation_id=eq.'+row.invitation_id,undefined,'DELETE');
         await listInvites();
       } catch(error){ report(error); }
     };
@@ -429,14 +480,21 @@ async function listInvites() {
 $('invite').onsubmit=async event=>{
   event.preventDefault();
   try {
-    await request('/rest/v1/diary_invites',{campaign:$('campaign').value,email:$('recipient').value.trim().toLowerCase()});
-    $('inviteStatus').textContent='Invitation ready. Copy it and send it to the player.';
+    const campaign=$('campaign').value;
+    const result=await request('/rest/v1/rpc/invite_diary_player',{target_campaign:campaign,address:$('recipient').value.trim()});
+    if(campaign!==$('campaign').value)return;
+    $('inviteStatus').textContent={
+      existing:'Account found. The player can now accept or decline in the journal.',
+      new:'No account yet. Copy the link and send it to the player so they can register with this email.',
+      member:'This player already belongs to the campaign.',
+      pending:'An invitation is already pending for this email.'
+    }[result];
     $('recipient').value='';
     await listInvites();
   } catch(error){ $('inviteStatus').textContent=error.message; }
 };
 $('copy').onclick=async()=>{
-  const message='Join '+$('campaign').value+' at https://jackmack1.github.io/Transformers-Campaign-Journal/ using your invited email. Create an account if needed, confirm your email, then return to this link and sign in.';
+  const message='You’re invited to '+$('campaign').value+'. Sign in at https://jackmack1.github.io/Transformers-Campaign-Journal/ with your invited email and select Join campaign. If you’re new, create an account and confirm your email first.';
   try { await navigator.clipboard.writeText(message); $('inviteStatus').textContent='Invitation copied.'; }
   catch { $('inviteStatus').textContent=message; }
 };
