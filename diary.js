@@ -120,6 +120,7 @@ $('login').onsubmit = async event => {
     client.auth.onAuthStateChange((event,next)=>{
       if(next) token=next.access_token;
       if(event==='SIGNED_OUT'){
+        $('categoryDialog').close();
         $('firstProfile').hidden=true;
         $('retryStart').hidden=true;
         $('leaveDialog').close();
@@ -573,6 +574,8 @@ $('grant').onclick=async()=>{
   finally{panel.inert=false}
 };
 function switchCampaign() {
+  $('categoryDialog').close();
+  applyCategories(null);
   $('room').hidden=false;
   ownName='';
   $('nameEditor').open=false;
@@ -604,7 +607,10 @@ async function refresh() {
   if (!campaign) return;
   const current = ++generation;
   try {
-    const members=await request('/rest/v1/rpc/campaign_roster',{target_campaign:campaign}).catch(()=>null);
+    const [members,settings]=await Promise.all([
+      request('/rest/v1/rpc/campaign_roster',{target_campaign:campaign}).catch(()=>null),
+      readCategories(campaign).catch(()=>undefined)
+    ]);
     if(generation!==current)return;
     if(members)renderCrew(members);
     else{
@@ -618,7 +624,9 @@ async function refresh() {
       rows.push(...page);
       if(page.length<100)break;
     }
-    if(JSON.stringify(entries)!==JSON.stringify(rows)){
+    const renamed=settings!==undefined && (settings?.revision??null)!==categoryRevision;
+    if(renamed)applyCategories(settings);
+    if(renamed||JSON.stringify(entries)!==JSON.stringify(rows)){
       const opened=new Set(Array.from($('feed').querySelectorAll('details[open]'),d=>d.dataset.key||d.parentElement.dataset.id));
       entries=rows;
       draw();
@@ -704,7 +712,71 @@ $('logout').onclick = async () => {
   try { await client.auth.signOut({scope:'local'}); }
   finally { location.reload(); }
 };
-const sections=['Chapter journal','System name','Enemy faction','World notes','NPC notes','Characters','Ships Inventory'];
+const defaultCategories=['Chapter journal','System name','Enemy faction','World notes','NPC notes','Characters','Ships Inventory','Starmap'];
+let sections=defaultCategories.slice(0,7),mapTitle=defaultCategories[7],categoryRevision=null;
+function applyCategories(settings){
+  const names=settings?.labels||defaultCategories;
+  sections=names.slice(0,7);
+  mapTitle=names[7];
+  categoryRevision=settings?.revision??null;
+  if($('editor').open)$('editorTitle').textContent=sections[category];
+}
+async function readCategories(campaign){
+  const [settings]=await request('/rest/v1/diary_categories?select=labels,revision&campaign=eq.'+encodeURIComponent(campaign));
+  return settings||null;
+}
+const categoryInputs=[];
+for(const [title,ids] of [['Campaign and chapters',[5,3,6]],['Campaign only',[7]],['Chapters only',[0,1,2,4]]]){
+  const group=element('section','');
+  $('categoryFields').append(element('h3',title),group);
+  for(const id of ids){
+    const label=element('label',defaultCategories[id]);
+    const input=document.createElement('input');
+    input.required=true;
+    input.maxLength=40;
+    categoryInputs[id]=input;
+    label.append(input);
+    group.append(label);
+  }
+}
+let editingRevision;
+$('editCategories').onclick=async()=>{
+  if(!gm||!overview)return;
+  const campaign=$('campaign').value;
+  $('editCategories').disabled=true;
+  try{
+    const settings=await readCategories(campaign);
+    if(!token||!gm||!overview||campaign!==$('campaign').value)return;
+    editingRevision=settings?.revision??null;
+    $('categoryCampaign').textContent=campaign;
+    $('categoryStatus').textContent='';
+    categoryInputs.forEach((input,i)=>input.value=(settings?.labels||defaultCategories)[i]);
+    $('categoryDialog').showModal();
+  }catch(error){report(error)}
+  finally{$('editCategories').disabled=false}
+};
+$('resetCategories').onclick=()=>{
+  categoryInputs.forEach((input,i)=>input.value=defaultCategories[i]);
+  $('categoryStatus').textContent='Select Save names to restore the original names.';
+};
+$('cancelCategories').onclick=()=>$('categoryDialog').close();
+$('categoryDialog').oncancel=e=>{if($('categoryForm').inert)e.preventDefault()};
+$('categoryForm').onsubmit=async event=>{
+  event.preventDefault();
+  const campaign=$('categoryCampaign').textContent;
+  if(!gm||campaign!==$('campaign').value)return;
+  const names=categoryInputs.map(input=>input.value.trim());
+  $('categoryForm').inert=true;
+  try{
+    const revision=await request('/rest/v1/rpc/rename_diary_categories',{target_campaign:campaign,names,expected_revision:editingRevision});
+    if(!token||campaign!==$('campaign').value)return;
+    generation++;
+    applyCategories({labels:names,revision});
+    $('categoryDialog').close();
+    draw();
+  }catch(error){$('categoryStatus').textContent=error.message}
+  finally{$('categoryForm').inert=false}
+};
 let overview=true,entries=[],selected='',category=0;
 let user,gm=false,editing,playerName='';
 const prompts=[['Title','Session date'],['System','Observations'],['Faction','Encounter'],['Planet','Location'],['NPC name','Affiliation','Relationship'],['Character','Equipment'],['Item','Quantity','Storage location']];
@@ -745,14 +817,13 @@ function compose(row){
 function kind(row){
   if(Number.isInteger(row.section)) return row.section;
   if(row.body.includes('INITIAL NAVIGATION SURVEY')) return 1;
-  return Math.max(0,sections.findIndex(name=>row.body.startsWith('['+name+'] ')));
+  return Math.max(0,defaultCategories.slice(0,7).findIndex(name=>row.body.startsWith('['+name+'] ')));
 }
 function element(tag,text){
   const node=document.createElement(tag);
   node.textContent=text;
   return node;
 }
-const archiveNames={1:'Starmap',3:'World notes',5:'Characters',6:'Ships Inventory'};
 const sideTitle=document.querySelector('aside small');
 function visit(chapter,section=0,id){
   overview=false;selected=chapter;category=section;draw();
@@ -769,7 +840,7 @@ function showArchive(){
     $('feed').append(element('p',entries.length?'Choose a chapter above to add an entry.':'Your GM hasn’t shared a chapter yet.'));
   }
   for(const [section,list] of lists){
-    const title=archiveNames[section];
+    const title=section===1?mapTitle:sections[section];
     const panel=element('article','');
     panel.className='collection';
     panel.dataset.id='list'+section;
@@ -783,7 +854,7 @@ function showArchive(){
     const lostGroup=element('details','');
     lostGroup.dataset.key='lost-items';
     lostGroup.append(element('summary','Lost items · '+lostItems.length));
-    if(!list.size)panel.append(element('p','Add a '+sections[section]+' entry in a chapter to start this list.'));
+    if(!list.size)panel.append(element('p','Add an entry under “'+sections[section]+'” in a chapter to start this list.'));
     for(const item of [...list.values()].sort((a,b)=>a.name.localeCompare(b.name))){
       const group=element('details','');
       const latest=item.history[0];
@@ -915,7 +986,7 @@ function draw(){
   const cards=rows.filter(r=>kind(r)===category).map(row=>{
     const card=document.createElement('article');
     card.dataset.id=row.id;
-    const body=row.body.replace(/^\[[^\n\]]+\] /,m=>m==='['+sections[category]+'] '? '':m);
+    const body=row.body.replace(/^\[[^\n\]]+\] /,m=>m==='['+defaultCategories[category]+'] '? '':m);
     const stamp=t=>new Date(t).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'});
     const author=row.display_name||(row.body.includes('INITIAL NAVIGATION SURVEY')?'GM archive':'Member '+row.author.slice(0,8));
     const line=element('div','');line.className='byline';

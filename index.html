@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Transformers Campaign Journal</title>
-<link rel="stylesheet" href="hub.css"><link rel="stylesheet" href="welcome.css?v=welcome2">
+<link rel="stylesheet" href="hub.css"><link rel="stylesheet" href="welcome.css?v=categories1">
 <header><b>◈ &nbsp; TRANSFORMERS</b><span>CAMPAIGN JOURNAL</span><button id="profileButton" hidden>My profile</button><button id="master" hidden>Master console</button><button id="logout" hidden>Sign out</button></header>
 <dialog id="profilePage" aria-labelledby="profileHeading">
 <div class="bar"><h2 id="profileHeading">My profile</h2><button id="profileClose">Close</button></div>
@@ -82,6 +82,7 @@
 </article>
 <div id="gmTools" hidden>
 <button id="editBanner">Update dashboard graphic</button>
+<button id="editCategories">Rename categories</button>
 <details id="invites"><summary>Invite players</summary>
 <form id="invite"><label>Player email<input required type="email" maxlength="320" id="recipient"></label>
 <button>Invite by email address</button>
@@ -89,6 +90,15 @@
 <button type="button" id="copy">Copy invitation</button>
 <output id="inviteStatus"></output><div id="pending"></div></form></details>
 </div>
+<dialog id="categoryDialog" aria-labelledby="categoryTitle"><form id="categoryForm">
+<h2 id="categoryTitle">Rename categories</h2>
+<strong id="categoryCampaign"></strong>
+<p>Only the names change. Existing entries, fields and inventory tracking stay the same.</p>
+<div id="categoryFields"></div>
+<output id="categoryStatus" role="alert"></output>
+<div class="bar"><button>Save names</button><button type="button" id="cancelCategories">Cancel</button>
+<button type="button" id="resetCategories">Restore defaults</button></div>
+</form></dialog>
 <dialog id="bannerDialog" aria-labelledby="bannerHeading"><form id="bannerForm">
 <h2 id="bannerHeading">Update dashboard graphic</h2>
 <div class="hero" id="bannerPreview" style="padding:28px 16px;overflow-wrap:anywhere"><strong id="bannerName"></strong></div>
@@ -106,4 +116,4 @@
 <label id="privateLabel"><input type="checkbox" id="private"> GM only</label>
 <output id="problem"></output><button id="save">Post entry</button> <button type="button" id="cancel">Cancel</button></form></dialog>
 </main></div></section>
-<script src="supabase.js"></script><script src="archive.js?v=lost1"></script><script src="diary.js?v=confirm1"></script></html>
+<script src="supabase.js"></script><script src="archive.js?v=lost1"></script><script src="diary.js?v=categories1"></script></html>

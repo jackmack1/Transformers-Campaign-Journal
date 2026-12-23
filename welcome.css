@@ -35,3 +35,11 @@ body:has(.welcome) output:empty{display:none}
 #passwordHelp{font-size:14px;margin:-8px 0 16px}
 #showPassword{accent-color:#75dcff}
 #accessSubmit,#accessBack{margin-top:16px}
+#categoryDialog{width:min(610px,95vw)}
+#categoryCampaign{color:#91e7ff;overflow-wrap:anywhere}
+#categoryFields section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(205px,100%),1fr));gap:0 16px}
+#categoryFields h3{margin:8px 0 12px;color:#91e7ff;font-size:16px}
+#categoryFields input{margin-bottom:12px}
+#categoryStatus:empty{display:none}
+#categoryForm .bar{flex-wrap:wrap}
+#labels button,#heading,#editorTitle{overflow-wrap:anywhere}
