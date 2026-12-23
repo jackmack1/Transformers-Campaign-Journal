@@ -120,6 +120,7 @@ $('login').onsubmit = async event => {
     client.auth.onAuthStateChange((event,next)=>{
       if(next) token=next.access_token;
       if(event==='SIGNED_OUT'){
+        showTheme();
         $('categoryDialog').close();
         $('firstProfile').hidden=true;
         $('retryStart').hidden=true;
@@ -267,6 +268,7 @@ $('leaveNow').onclick=async()=>{
     else if(memberships.length)switchCampaign();
     else{
       stopSync();bannerVersion++;
+      showTheme();
       entries=[];gm=false;ownName='';
       $('room').hidden=true;
       $('feed').replaceChildren();
@@ -715,6 +717,7 @@ $('logout').onclick = async () => {
 const defaultCategories=['Chapter journal','System name','Enemy faction','World notes','NPC notes','Characters','Ships Inventory','Starmap'];
 let sections=defaultCategories.slice(0,7),mapTitle=defaultCategories[7],categoryRevision=null;
 function applyCategories(settings){
+  showTheme(settings?.theme||undefined);
   const names=settings?.labels||defaultCategories;
   sections=names.slice(0,7);
   mapTitle=names[7];
@@ -722,7 +725,7 @@ function applyCategories(settings){
   if($('editor').open)$('editorTitle').textContent=sections[category];
 }
 async function readCategories(campaign){
-  const [settings]=await request('/rest/v1/diary_categories?select=labels,revision&campaign=eq.'+encodeURIComponent(campaign));
+  const [settings]=await request('/rest/v1/diary_categories?select=labels,revision,theme&campaign=eq.'+encodeURIComponent(campaign));
   return settings||null;
 }
 const categoryInputs=[];
@@ -739,6 +742,81 @@ for(const [title,ids] of [['Campaign and chapters',[5,3,6]],['Campaign only',[7]
     group.append(label);
   }
 }
+const palettes=[
+  {title:'Starbridge',base:'#12345c',accent:'#09baff',brand:'TRANSFORMERS',labels:defaultCategories},
+  {title:'Elderwood',base:'#24583f',accent:'#efbc47',brand:'THE REALMS',labels:['Adventure log','Kingdom','Rival factions','Locations','People of interest','Heroes','Party inventory','World map']},
+  {title:'Neon district',base:'#54247b',accent:'#ff54bb',brand:'NIGHT SHIFT',labels:['Mission log','District','Opposition','City notes','Contacts','Operatives','Shared gear','City map']}
+];
+function tint(target,{base,accent}){
+  // Constrain the base brightness so light text stays readable on any chosen tint.
+  const rgb=base.slice(1).match(/../g).map(v=>parseInt(v,16));
+  const scale=100/Math.max(100,...rgb);
+  target.style.setProperty('--base','rgb('+rgb.map(v=>Math.round(v*scale)).join(',')+')');
+  target.style.setProperty('--accent',accent);
+}
+function showTheme(theme=palettes[0]){
+  tint(document.body,theme);
+  document.body.classList.toggle('themed',theme.base!==palettes[0].base||theme.accent!==palettes[0].accent);
+  $('brand').textContent='◈  '+theme.brand;
+}
+function draftTheme(){
+  return {base:$('themeBase').value,accent:$('themeAccent').value,brand:$('themeBrand').value.trim()};
+}
+function updatePreview(){
+  const theme=draftTheme(),preview=$('themePreview');
+  tint(preview,theme);
+  preview.querySelector('small').textContent='◈  '+theme.brand;
+  preview.querySelector('strong').textContent=$('categoryCampaign').textContent;
+  preview.querySelector('div').replaceChildren(...[5,3,6,7].map(i=>element('span',categoryInputs[i].value.trim()||'…')));
+  const index=palettes.findIndex(p=>p.base===theme.base && p.accent===theme.accent);
+  $('themePreset').value=String(index);
+  $('suggestNames').disabled=index<0;
+}
+function loadDraft(theme,names){
+  $('themeBase').value=theme.base;
+  $('themeAccent').value=theme.accent;
+  if(names){
+    $('themeBrand').value=theme.brand;
+    categoryInputs.forEach((input,i)=>input.value=names[i]);
+  }
+  updatePreview();
+}
+palettes.forEach((p,i)=>$('themePreset').add(new Option(p.title,String(i))));
+$('themePreset').add(new Option('Custom','-1'));
+$('themePreset').lastElementChild.disabled=true;
+$('themePreset').onchange=()=>loadDraft(palettes[$('themePreset').value]);
+$('suggestNames').onclick=()=>{
+  const p=palettes[$('themePreset').value];
+  if(p)loadDraft(p,p.labels);
+};
+$('categoryForm').oninput=e=>{
+  if(e.target!==$('themePreset'))updatePreview();
+};
+$('exportTheme').onclick=()=>{
+  if(!$('categoryForm').reportValidity())return;
+  const file={version:1,appearance:draftTheme(),labels:categoryInputs.map(i=>i.value.trim())};
+  const a=element('a','');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(file,null,2)],{type:'application/json'}));
+  a.download='campaign-theme.json';
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+$('importTheme').onchange=async()=>{
+  const file=$('importTheme').files[0];
+  if(!file)return;
+  $('importTheme').value='';
+  const active=$('categoryCampaign').textContent;
+  try{
+    if(file.size>16384)throw Error();
+    const {version,appearance:t,labels}=JSON.parse(await file.text());
+    const valid=(s,n)=>typeof s==='string'&&s.trim()&&s.length<=n&&!/[\x00-\x1f]/.test(s);
+    if(version!==1||!valid(t.brand,32)||![t.base,t.accent].every(s=>typeof s==='string'&&/^#[0-9a-f]{6}$/i.test(s))||
+       !Array.isArray(labels)||labels.length!==8||!labels.every(s=>valid(s,40)))throw Error();
+    if(active!==$('categoryCampaign').textContent||!$('categoryDialog').open)return;
+    loadDraft(t,labels);
+    $('categoryStatus').textContent='Theme loaded. Save to apply it to this campaign.';
+  }catch{$('categoryStatus').textContent='Choose a valid campaign theme JSON file.'}
+};
 let editingRevision;
 $('editCategories').onclick=async()=>{
   if(!gm||!overview)return;
@@ -750,14 +828,15 @@ $('editCategories').onclick=async()=>{
     editingRevision=settings?.revision??null;
     $('categoryCampaign').textContent=campaign;
     $('categoryStatus').textContent='';
-    categoryInputs.forEach((input,i)=>input.value=(settings?.labels||defaultCategories)[i]);
+    loadDraft(settings?.theme||palettes[0],settings?.labels||defaultCategories);
     $('categoryDialog').showModal();
+    $('categoryDialog').scrollTop=0;
   }catch(error){report(error)}
   finally{$('editCategories').disabled=false}
 };
 $('resetCategories').onclick=()=>{
-  categoryInputs.forEach((input,i)=>input.value=defaultCategories[i]);
-  $('categoryStatus').textContent='Select Save names to restore the original names.';
+  loadDraft(palettes[0],defaultCategories);
+  $('categoryStatus').textContent='Select Save theme to restore the original colors and names.';
 };
 $('cancelCategories').onclick=()=>$('categoryDialog').close();
 $('categoryDialog').oncancel=e=>{if($('categoryForm').inert)e.preventDefault()};
@@ -768,10 +847,11 @@ $('categoryForm').onsubmit=async event=>{
   const names=categoryInputs.map(input=>input.value.trim());
   $('categoryForm').inert=true;
   try{
-    const revision=await request('/rest/v1/rpc/rename_diary_categories',{target_campaign:campaign,names,expected_revision:editingRevision});
+    const appearance=draftTheme();
+    const revision=await request('/rest/v1/rpc/save_diary_theme',{target_campaign:campaign,names,appearance,expected_revision:editingRevision});
     if(!token||campaign!==$('campaign').value)return;
     generation++;
-    applyCategories({labels:names,revision});
+    applyCategories({labels:names,revision,theme:appearance});
     $('categoryDialog').close();
     draw();
   }catch(error){$('categoryStatus').textContent=error.message}

@@ -2,7 +2,8 @@
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Transformers Campaign Journal</title>
 <link rel="stylesheet" href="hub.css"><link rel="stylesheet" href="welcome.css?v=categories1">
-<header><b>◈ &nbsp; TRANSFORMERS</b><span>CAMPAIGN JOURNAL</span><button id="profileButton" hidden>My profile</button><button id="master" hidden>Master console</button><button id="logout" hidden>Sign out</button></header>
+<link rel="stylesheet" href="themes.css?v=1">
+<header><b id="brand">◈ &nbsp; TRANSFORMERS</b><span>CAMPAIGN JOURNAL</span><button id="profileButton" hidden>My profile</button><button id="master" hidden>Master console</button><button id="logout" hidden>Sign out</button></header>
 <dialog id="profilePage" aria-labelledby="profileHeading">
 <div class="bar"><h2 id="profileHeading">My profile</h2><button id="profileClose">Close</button></div>
 <form id="nicknameForm"><label>Default nickname<input id="nickname" autocomplete="nickname" maxlength="48" required placeholder="Your player name"></label>
@@ -82,7 +83,7 @@
 </article>
 <div id="gmTools" hidden>
 <button id="editBanner">Update dashboard graphic</button>
-<button id="editCategories">Rename categories</button>
+<button id="editCategories">Theme &amp; category names</button>
 <details id="invites"><summary>Invite players</summary>
 <form id="invite"><label>Player email<input required type="email" maxlength="320" id="recipient"></label>
 <button>Invite by email address</button>
@@ -91,12 +92,25 @@
 <output id="inviteStatus"></output><div id="pending"></div></form></details>
 </div>
 <dialog id="categoryDialog" aria-labelledby="categoryTitle"><form id="categoryForm">
-<h2 id="categoryTitle">Rename categories</h2>
+<h2 id="categoryTitle">Campaign theme</h2>
 <strong id="categoryCampaign"></strong>
-<p>Only the names change. Existing entries, fields and inventory tracking stay the same.</p>
+<div id="themePreview" aria-label="Theme preview"><small></small><strong></strong><div></div></div>
+<div class="themeRow">
+<label>Palette<select id="themePreset"></select></label>
+<label>Base tint<input type="color" id="themeBase"></label>
+<label>Accent<input type="color" id="themeAccent"></label>
+</div>
+<label>Header name<input id="themeBrand" required maxlength="32"></label>
+<button type="button" id="suggestNames">Use preset names</button>
+<details><summary>Reuse a theme</summary>
+<p>Theme files contain only the colors, header and category names. Loading a file updates this preview.</p>
+<button type="button" id="exportTheme">Download theme</button>
+<label>Load theme file<input type="file" accept=".json,application/json" id="importTheme"></label></details>
+<h3>Category names</h3>
+<p>Changing a name keeps existing entries, fields and inventory tracking intact.</p>
 <div id="categoryFields"></div>
 <output id="categoryStatus" role="alert"></output>
-<div class="bar"><button>Save names</button><button type="button" id="cancelCategories">Cancel</button>
+<div class="bar"><button id="saveTheme">Save theme</button><button type="button" id="cancelCategories">Cancel</button>
 <button type="button" id="resetCategories">Restore defaults</button></div>
 </form></dialog>
 <dialog id="bannerDialog" aria-labelledby="bannerHeading"><form id="bannerForm">
@@ -116,4 +130,4 @@
 <label id="privateLabel"><input type="checkbox" id="private"> GM only</label>
 <output id="problem"></output><button id="save">Post entry</button> <button type="button" id="cancel">Cancel</button></form></dialog>
 </main></div></section>
-<script src="supabase.js"></script><script src="archive.js?v=lost1"></script><script src="diary.js?v=categories1"></script></html>
+<script src="supabase.js"></script><script src="archive.js?v=lost1"></script><script src="diary.js?v=themes1"></script></html>
